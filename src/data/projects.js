@@ -4,7 +4,7 @@ const projects = [
     year: 2026,
     status: "Ongoing",
     description:
-      "A Claude and Gemini review CLI (Nov 2026 – Present) where both models write blind answers and cross-check anonymized drafts (`Draft A` / `Draft B`), so neither can favor its own output. Treats reviewed text as hostile, locking down tool access and containerizing verification.",
+      "A Claude and Gemini review CLI (Nov 2026 – Present) where both models write blind answers and cross-check anonymized drafts (Draft A / Draft B), so neither can favor its own output. Treats reviewed text as hostile, locking down tool access and containerizing verification.",
     tech: ["Python", "Claude Code", "Gemini CLI", "Docker", "pytest"],
     repoLink: "#",
     caseStudy: {

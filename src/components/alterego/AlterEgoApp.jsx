@@ -1,16 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
 import { motion as Motion } from "framer-motion";
-import { FiArrowUpRight, FiX } from "react-icons/fi";
+import { FiArrowUpRight, FiCompass, FiPlay, FiSquare, FiX } from "react-icons/fi";
 import JarvisHeadCanvas from "./JarvisHeadCanvas.jsx";
 import IPhoneChatWindow from "./IPhoneChatWindow.jsx";
 import DynamicStage from "./DynamicStage.jsx";
-import { askAlterEgo } from "../../ai/alterEgoAgent.js";
+import SpeechCalloutCloud from "./SpeechCalloutCloud.jsx";
+import { askAlterEgo, narrateCheckpoint } from "../../ai/alterEgoAgent.js";
 import { VisemeController } from "../../ai/visemeDriver.js";
 import {
   createSpeechRecognizer,
   isSpeechRecognitionSupported,
   speakWithVisemes,
 } from "../../ai/voiceEngine.js";
+import { ViewportCheckpointObserver } from "../../ai/tourDirector.js";
+import {
+  GUIDED_TOUR_STOPS,
+  getCheckpointById,
+  getCheckpointForProject,
+} from "../../ai/checkpoints.js";
 import projects from "../../data/projects.js";
 import "../../alterego.css";
 
@@ -26,12 +33,12 @@ const NAV_ITEMS = [
 ];
 
 const QUICK_PROMPTS = [
+  "Take a 60s tour",
   "Blovo Animal Health",
   "Selected AI work",
   "DualWield",
   "ImmersEstate",
   "Resume",
-  "Get in touch",
 ];
 
 function nowTimeLabel() {
@@ -42,15 +49,29 @@ function nowTimeLabel() {
 }
 
 export default function AlterEgoApp({ onSwitchToClassic }) {
+  const rootRef = useRef(null);
   const [activeView, setActiveView] = useState("hero");
   const [spotlight, setSpotlight] = useState(null);
+  const [highlightedCheckpointId, setHighlightedCheckpointId] = useState(null);
   const [openCaseStudy, setOpenCaseStudy] = useState(null);
   const [aiState, setAiState] = useState("idle");
   const [muted, setMuted] = useState(false);
   const [chatCollapsed, setChatCollapsed] = useState(false);
   const [isListening, setIsListening] = useState(false);
+  const [handsFree, setHandsFree] = useState(false);
   const [interimTranscript, setInterimTranscript] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [liveGuideEnabled, setLiveGuideEnabled] = useState(true);
+  const [guidedTourActive, setGuidedTourActive] = useState(false);
+  const [activeCheckpointTitle, setActiveCheckpointTitle] = useState("Overview");
+  const [callout, setCallout] = useState({
+    visible: false,
+    text: "",
+    eyebrow: "Rahman",
+    actionLabel: "",
+    actionTarget: null,
+  });
+
   const [geminiKey, setGeminiKey] = useState(() => {
     try {
       return sessionStorage.getItem("ae_gemini_key") || "";
@@ -62,125 +83,104 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
     {
       id: "welcome",
       role: "assistant",
-      text: "Hi, I'm Rahman. Ask me by voice or text about my work at Blovo Animal Health, SUNY, Youro, or projects like DualWield and ImmersEstate.",
+      text: "Hi, I'm Rahman. Scroll or jump to any section and I'll walk you through what you're looking at — or start a 60-second guided tour.",
       time: nowTimeLabel(),
-      suggestions: ["Blovo Animal Health", "Selected AI work", "Resume"],
+      suggestions: ["Take a 60s tour", "Blovo Animal Health", "Selected AI work"],
     },
   ]);
 
   const visemeController = useMemo(() => new VisemeController(), []);
   const stopSpeechRef = useRef(null);
   const recognizerRef = useRef(null);
+  const tourDirectorRef = useRef(null);
+  const calloutTimerRef = useRef(null);
+  const tourAdvanceTimerRef = useRef(null);
+  const handsFreeRearmTimerRef = useRef(null);
+
+  const handsFreeRef = useRef(handsFree);
+  const guidedTourActiveRef = useRef(guidedTourActive);
+  const guidedTourIndexRef = useRef(0);
+  const mutedRef = useRef(muted);
+  const geminiKeyRef = useRef(geminiKey);
+  const sendMessageRef = useRef(null);
+
   const sttSupported = useMemo(() => isSpeechRecognitionSupported(), []);
 
   useEffect(() => {
-    return () => {
-      stopSpeechRef.current?.();
-      try {
-        recognizerRef.current?.abort();
-      } catch {
-        // Ignore cleanup errors
-      }
-    };
+    handsFreeRef.current = handsFree;
+  }, [handsFree]);
+
+  useEffect(() => {
+    guidedTourActiveRef.current = guidedTourActive;
+  }, [guidedTourActive]);
+
+  useEffect(() => {
+    mutedRef.current = muted;
+  }, [muted]);
+
+  useEffect(() => {
+    geminiKeyRef.current = geminiKey;
+  }, [geminiKey]);
+
+  const clearTimers = useCallback(() => {
+    if (calloutTimerRef.current) {
+      clearTimeout(calloutTimerRef.current);
+      calloutTimerRef.current = null;
+    }
+    if (tourAdvanceTimerRef.current) {
+      clearTimeout(tourAdvanceTimerRef.current);
+      tourAdvanceTimerRef.current = null;
+    }
+    if (handsFreeRearmTimerRef.current) {
+      clearTimeout(handsFreeRearmTimerRef.current);
+      handsFreeRearmTimerRef.current = null;
+    }
   }, []);
 
-  const handleSaveGeminiKey = (nextKey) => {
-    setGeminiKey(nextKey);
-    try {
-      if (nextKey.trim()) {
-        sessionStorage.setItem("ae_gemini_key", nextKey.trim());
-      } else {
-        sessionStorage.removeItem("ae_gemini_key");
+  const showCallout = useCallback(
+    ({ text, eyebrow, actionLabel = "", actionTarget = null, persistMs = 6000 }) => {
+      if (calloutTimerRef.current) {
+        clearTimeout(calloutTimerRef.current);
+        calloutTimerRef.current = null;
       }
-    } catch {
-      // Ignore storage errors
-    }
-  };
-
-  const handleUiAction = useCallback((action) => {
-    if (!action) return;
-    if (action.view === "hero") {
-      setSpotlight(null);
-      setActiveView("hero");
-      return;
-    }
-    if (action.view === "spotlight") {
-      setSpotlight(action);
-      setActiveView("spotlight");
-      if (action.openCaseStudyTitle) {
-        const found = projects.find((p) => p.title === action.openCaseStudyTitle);
-        if (found) setOpenCaseStudy(found);
-      }
-      return;
-    }
-    setSpotlight(null);
-    setActiveView(action.view);
-  }, []);
-
-  const handleSendMessage = useCallback(
-    async (rawText) => {
-      const text = String(rawText || "").trim();
-      if (!text) return;
-
-      stopSpeechRef.current?.();
-      const userMsg = {
-        id: `u-${Date.now()}`,
-        role: "user",
+      setCallout({
+        visible: true,
         text,
-        time: nowTimeLabel(),
-      };
-      setMessages((prev) => [...prev, userMsg]);
-      setAiState("thinking");
-
-      const result = await askAlterEgo(text, { geminiKey });
-
-      const assistantMsg = {
-        id: `a-${Date.now() + 1}`,
-        role: "assistant",
-        text: result.reply,
-        toolCall: result.toolCall,
-        suggestions: result.suggestions,
-        time: nowTimeLabel(),
-      };
-      setMessages((prev) => [...prev, assistantMsg]);
-
-      if (result.uiAction) {
-        handleUiAction(result.uiAction);
-      }
-
-      stopSpeechRef.current = speakWithVisemes({
-        text: result.reply,
-        visemeController,
-        muted,
-        onStart: () => setAiState("speaking"),
-        onDone: () => setAiState("idle"),
+        eyebrow: eyebrow || "Rahman",
+        actionLabel,
+        actionTarget,
       });
+      if (persistMs > 0) {
+        calloutTimerRef.current = setTimeout(() => {
+          setCallout((prev) => ({ ...prev, visible: false }));
+        }, persistMs);
+      }
     },
-    [geminiKey, handleUiAction, muted, visemeController],
+    [],
   );
 
-  const handleToggleMic = useCallback(() => {
-    if (!sttSupported) return;
-
-    if (isListening) {
-      try {
-        recognizerRef.current?.stop();
-      } catch {
-        // Ignore stop errors
-      }
-      setIsListening(false);
-      setInterimTranscript("");
-      setAiState("idle");
-      return;
+  const stopGuidedTour = useCallback(() => {
+    if (tourAdvanceTimerRef.current) {
+      clearTimeout(tourAdvanceTimerRef.current);
+      tourAdvanceTimerRef.current = null;
     }
+    if (guidedTourActiveRef.current) {
+      guidedTourActiveRef.current = false;
+      setGuidedTourActive(false);
+    }
+  }, []);
 
+  const startMicRecognition = useCallback(() => {
+    if (!sttSupported) return;
     stopSpeechRef.current?.();
+    stopGuidedTour();
+
     const rec = createSpeechRecognizer({
       onInterim: (partial) => setInterimTranscript(partial),
       onResult: (finalText) => {
         setInterimTranscript("");
         setIsListening(false);
-        handleSendMessage(finalText);
+        sendMessageRef.current?.(finalText);
       },
       onError: () => {
         setInterimTranscript("");
@@ -204,7 +204,372 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
         setAiState("idle");
       }
     }
-  }, [handleSendMessage, isListening, sttSupported]);
+  }, [stopGuidedTour, sttSupported]);
+
+  const speakAndDisplay = useCallback(
+    ({ text, eyebrow, actionLabel = "", actionTarget = null, onSpeechFinished }) => {
+      stopSpeechRef.current?.();
+      try {
+        recognizerRef.current?.abort();
+        setIsListening(false);
+      } catch {
+        // Ignore mic abort errors
+      }
+
+      showCallout({
+        text,
+        eyebrow,
+        actionLabel,
+        actionTarget,
+        persistMs: 0, // stays open while speaking, then auto-dismisses after speech ends
+      });
+
+      stopSpeechRef.current = speakWithVisemes({
+        text,
+        visemeController,
+        muted: mutedRef.current,
+        onStart: () => setAiState("speaking"),
+        onDone: () => {
+          setAiState("idle");
+          calloutTimerRef.current = setTimeout(() => {
+            setCallout((prev) => ({ ...prev, visible: false }));
+          }, 5200);
+          onSpeechFinished?.();
+          if (handsFreeRef.current && !guidedTourActiveRef.current) {
+            handsFreeRearmTimerRef.current = setTimeout(() => {
+              if (handsFreeRef.current) startMicRecognition();
+            }, 420);
+          }
+        },
+      });
+    },
+    [showCallout, startMicRecognition, visemeController],
+  );
+
+  // Initialize ViewportCheckpointObserver for live viewport awareness
+  useEffect(() => {
+    const director = new ViewportCheckpointObserver({
+      dwellMs: 1500,
+      onActiveChange: (snap) => {
+        if (snap?.activeCheckpoint?.title) {
+          setActiveCheckpointTitle(snap.activeCheckpoint.title);
+        }
+      },
+      onDwellCheckpoint: async (cp, snapshot) => {
+        if (guidedTourActiveRef.current) return;
+        const narrated = await narrateCheckpoint(cp, {
+          geminiKey: geminiKeyRef.current,
+          viewportContext: snapshot,
+        });
+        if (!narrated?.reply) return;
+
+        setHighlightedCheckpointId(cp.id);
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `cp-${Date.now()}`,
+            role: "assistant",
+            text: narrated.reply,
+            toolCall: { name: "checkpoint", label: cp.title },
+            time: nowTimeLabel(),
+          },
+        ]);
+
+        speakAndDisplay({
+          text: narrated.reply,
+          eyebrow: cp.title,
+          actionLabel: cp.kind === "project" ? "Open case study" : "",
+          actionTarget:
+            cp.kind === "project"
+              ? projects.find((p) => p.title === cp.entityId) || null
+              : null,
+        });
+      },
+    });
+
+    tourDirectorRef.current = director;
+    director.setEnabled(liveGuideEnabled);
+    if (rootRef.current) {
+      director.observe(rootRef.current);
+    }
+
+    return () => {
+      director.disconnect();
+      clearTimers();
+      stopSpeechRef.current?.();
+      try {
+        recognizerRef.current?.abort();
+      } catch {
+        // Ignore cleanup errors
+      }
+    };
+  }, [clearTimers, liveGuideEnabled, speakAndDisplay]);
+
+  useEffect(() => {
+    tourDirectorRef.current?.setEnabled(liveGuideEnabled);
+  }, [liveGuideEnabled]);
+
+  useEffect(() => {
+    // Re-scan checkpoint DOM targets whenever activeView or spotlight changes
+    const timer = setTimeout(() => {
+      tourDirectorRef.current?.refreshTargets();
+      if (activeView === "hero") {
+        tourDirectorRef.current?.setExplicitActive("hero");
+      } else if (activeView !== "spotlight") {
+        tourDirectorRef.current?.setExplicitActive(`section-${activeView}`);
+      }
+    }, 140);
+    return () => clearTimeout(timer);
+  }, [activeView, spotlight]);
+
+  useEffect(() => {
+    if (!openCaseStudy) return;
+    const cp = getCheckpointForProject(openCaseStudy);
+    if (cp) {
+      tourDirectorRef.current?.setExplicitActive(cp.id);
+      tourDirectorRef.current?.markVisited(cp.id);
+    }
+  }, [openCaseStudy]);
+
+  const handleSaveGeminiKey = (nextKey) => {
+    setGeminiKey(nextKey);
+    try {
+      if (nextKey.trim()) {
+        sessionStorage.setItem("ae_gemini_key", nextKey.trim());
+      } else {
+        sessionStorage.removeItem("ae_gemini_key");
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  const handleUiAction = useCallback((action) => {
+    if (!action) return;
+    if (action.view === "hero") {
+      setSpotlight(null);
+      setHighlightedCheckpointId(null);
+      setActiveView("hero");
+      return;
+    }
+    if (action.view === "spotlight") {
+      setSpotlight(action);
+      setHighlightedCheckpointId(action.highlightCheckpointId || null);
+      setActiveView("spotlight");
+      if (action.openCaseStudyTitle) {
+        const found = projects.find((p) => p.title === action.openCaseStudyTitle);
+        if (found) setOpenCaseStudy(found);
+      }
+      return;
+    }
+    if (action.view) {
+      setSpotlight(null);
+      setHighlightedCheckpointId(action.highlightCheckpointId || null);
+      setActiveView(action.view);
+      return;
+    }
+    if (action.highlightCheckpointId) {
+      setHighlightedCheckpointId(action.highlightCheckpointId);
+    }
+  }, []);
+
+  const runTourStep = useCallback(
+    (index) => {
+      if (!guidedTourActiveRef.current || index >= GUIDED_TOUR_STOPS.length) {
+        stopGuidedTour();
+        return;
+      }
+
+      guidedTourIndexRef.current = index;
+      const stop = GUIDED_TOUR_STOPS[index];
+      const cp = getCheckpointById(stop.checkpointId);
+      if (!cp) {
+        stopGuidedTour();
+        return;
+      }
+
+      tourDirectorRef.current?.markVisited(cp.id);
+      tourDirectorRef.current?.setExplicitActive(cp.id);
+
+      if (stop.view === "spotlight") {
+        handleUiAction({
+          view: "spotlight",
+          spotlightType: "projects",
+          titles: stop.spotlightTitles,
+          highlightCheckpointId: stop.spotlightCheckpointId,
+        });
+      } else {
+        handleUiAction({
+          view: stop.view,
+          highlightCheckpointId: stop.spotlightCheckpointId,
+        });
+      }
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `tour-${Date.now()}-${index}`,
+          role: "assistant",
+          text: cp.narration,
+          toolCall: {
+            name: "guided_tour",
+            label: `Tour ${index + 1}/${GUIDED_TOUR_STOPS.length} · ${cp.title}`,
+          },
+          time: nowTimeLabel(),
+        },
+      ]);
+
+      speakAndDisplay({
+        text: cp.narration,
+        eyebrow: `Guided Tour · ${index + 1}/${GUIDED_TOUR_STOPS.length} · ${cp.title}`,
+        actionLabel: cp.kind === "project" ? "Open case study" : "",
+        actionTarget:
+          cp.kind === "project"
+            ? projects.find((p) => p.title === cp.entityId) || null
+            : null,
+        onSpeechFinished: () => {
+          if (!guidedTourActiveRef.current) return;
+          tourAdvanceTimerRef.current = setTimeout(() => {
+            if (guidedTourActiveRef.current) {
+              runTourStep(index + 1);
+            }
+          }, 1100);
+        },
+      });
+    },
+    [handleUiAction, speakAndDisplay, stopGuidedTour],
+  );
+
+  const startGuidedTour = useCallback(() => {
+    clearTimers();
+    guidedTourActiveRef.current = true;
+    setGuidedTourActive(true);
+    runTourStep(0);
+  }, [clearTimers, runTourStep]);
+
+  const handleSendMessage = useCallback(
+    async (rawText) => {
+      const text = String(rawText || "").trim();
+      if (!text) return;
+
+      if (/\bstop tour\b/i.test(text)) {
+        stopGuidedTour();
+        stopSpeechRef.current?.();
+        setAiState("idle");
+        setMessages((prev) => [
+          ...prev,
+          { id: `u-${Date.now()}`, role: "user", text, time: nowTimeLabel() },
+          {
+            id: `a-${Date.now() + 1}`,
+            role: "assistant",
+            text: "Guided tour paused. Feel free to explore on your own or ask me about anything on screen.",
+            time: nowTimeLabel(),
+          },
+        ]);
+        return;
+      }
+
+      stopGuidedTour();
+      stopSpeechRef.current?.();
+
+      const userMsg = {
+        id: `u-${Date.now()}`,
+        role: "user",
+        text,
+        time: nowTimeLabel(),
+      };
+      setMessages((prev) => [...prev, userMsg]);
+      setAiState("thinking");
+
+      const viewportContext = tourDirectorRef.current?.getSnapshot() || {};
+      const result = await askAlterEgo(text, {
+        geminiKey: geminiKeyRef.current,
+        viewportContext,
+      });
+
+      if (result.uiAction?.startTour) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `a-${Date.now() + 1}`,
+            role: "assistant",
+            text: result.reply,
+            toolCall: result.toolCall,
+            suggestions: result.suggestions,
+            time: nowTimeLabel(),
+          },
+        ]);
+        startGuidedTour();
+        return;
+      }
+
+      const assistantMsg = {
+        id: `a-${Date.now() + 1}`,
+        role: "assistant",
+        text: result.reply,
+        toolCall: result.toolCall,
+        suggestions: result.suggestions,
+        time: nowTimeLabel(),
+      };
+      setMessages((prev) => [...prev, assistantMsg]);
+
+      if (result.uiAction) {
+        handleUiAction(result.uiAction);
+      }
+
+      speakAndDisplay({
+        text: result.reply,
+        eyebrow: result.toolCall?.label || activeCheckpointTitle,
+      });
+    },
+    [
+      activeCheckpointTitle,
+      handleUiAction,
+      speakAndDisplay,
+      startGuidedTour,
+      stopGuidedTour,
+    ],
+  );
+
+  useEffect(() => {
+    sendMessageRef.current = handleSendMessage;
+  }, [handleSendMessage]);
+
+  const handleToggleMic = useCallback(() => {
+    if (!sttSupported) return;
+
+    if (isListening) {
+      try {
+        recognizerRef.current?.stop();
+      } catch {
+        // Ignore stop errors
+      }
+      setIsListening(false);
+      setInterimTranscript("");
+      setAiState("idle");
+      return;
+    }
+
+    startMicRecognition();
+  }, [isListening, startMicRecognition, sttSupported]);
+
+  const handleToggleHandsFree = useCallback(() => {
+    if (!sttSupported) return;
+    setHandsFree((prev) => {
+      const next = !prev;
+      if (next) {
+        startMicRecognition();
+      } else {
+        try {
+          recognizerRef.current?.abort();
+        } catch {
+          // Ignore abort errors
+        }
+        setIsListening(false);
+      }
+      return next;
+    });
+  }, [startMicRecognition, sttSupported]);
 
   const handleToggleMute = useCallback(() => {
     setMuted((prev) => {
@@ -223,7 +588,7 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
   const docked = activeView !== "hero";
 
   return (
-    <div className="ae-root">
+    <div ref={rootRef} className="ae-root">
       {/* Subtle architectural gallery light falloff */}
       <div className="ae-ambient-wash" aria-hidden="true" />
 
@@ -231,7 +596,10 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
       <header className="ae-topbar">
         <button
           type="button"
-          onClick={() => handleUiAction({ view: "hero" })}
+          onClick={() => {
+            stopGuidedTour();
+            handleUiAction({ view: "hero" });
+          }}
           className="ae-brand"
         >
           <span className={`ae-status-dot ae-status-dot--${aiState}`} />
@@ -249,7 +617,10 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => handleUiAction({ view: item.id })}
+                onClick={() => {
+                  stopGuidedTour();
+                  handleUiAction({ view: item.id });
+                }}
                 className={`ae-nav-btn ${isActive ? "ae-nav-btn--active" : ""}`}
               >
                 <span>{item.label}</span>
@@ -265,16 +636,46 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
           })}
         </nav>
 
-        <button
-          type="button"
-          onClick={onSwitchToClassic}
-          className="ae-btn-secondary"
-        >
-          Classic
-        </button>
+        <div className="flex items-center gap-2">
+          {guidedTourActive ? (
+            <button
+              type="button"
+              onClick={stopGuidedTour}
+              className="ae-guide-pill ae-guide-pill--tour"
+            >
+              <FiSquare size={10} />
+              <span>Stop tour</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setLiveGuideEnabled((v) => !v)}
+              className={`ae-guide-pill ${
+                liveGuideEnabled ? "ae-guide-pill--on" : ""
+              }`}
+              title="Toggle live viewport narration as you scroll"
+            >
+              <FiCompass size={12} />
+              <span className="hidden sm:inline">
+                {liveGuideEnabled ? `Guide · ${activeCheckpointTitle}` : "Guide Off"}
+              </span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              stopGuidedTour();
+              onSwitchToClassic();
+            }}
+            className="ae-btn-secondary"
+          >
+            Classic
+          </button>
+        </div>
       </header>
 
-      {/* Optional session-only Gemini BYOK key popover (opened quietly from iPhone header) */}
+      {/* Optional session-only Gemini BYOK key popover */}
       {settingsOpen && (
         <div
           className="ae-settings-popover"
@@ -295,8 +696,8 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
             </button>
           </div>
           <p className="mt-2 text-xs leading-relaxed text-stone-600">
-            Answers run locally by default. Optionally paste a personal Gemini API
-            key (kept in this browser session only) for natural-language phrasing:
+            Runs locally by default (and via Vercel free tier when deployed).
+            Optionally paste a personal Gemini API key for this browser session:
           </p>
           <input
             type="password"
@@ -330,6 +731,7 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
       <main className={`ae-main ${docked ? "ae-main--stage" : "ae-main--hero"}`}>
         {!docked && (
           <Motion.div
+            data-checkpoint="hero"
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
@@ -342,28 +744,34 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
               <span className="italic text-[#8a6a3f]">Hussain Siddique</span>
             </h1>
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-stone-600">
-              Full stack and AI systems engineer. Ask by voice or text on the
-              right — explore my experience, browse 29 projects, or pull up my
-              resume.
+              Full stack and AI systems engineer. Scroll anywhere and I&apos;ll
+              walk you through what you&apos;re viewing — or ask me directly by
+              voice or text.
             </p>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5 xl:justify-start">
               <button
                 type="button"
-                onClick={() => handleUiAction({ view: "projects" })}
+                onClick={startGuidedTour}
                 className="ae-btn-primary inline-flex items-center gap-1.5"
+              >
+                <FiPlay size={12} /> 60s Guided Tour
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  stopGuidedTour();
+                  handleUiAction({ view: "projects" });
+                }}
+                className="ae-btn-secondary inline-flex items-center gap-1"
               >
                 Explore work <FiArrowUpRight size={13} />
               </button>
               <button
                 type="button"
-                onClick={() => handleUiAction({ view: "experience" })}
-                className="ae-btn-secondary"
-              >
-                Experience
-              </button>
-              <button
-                type="button"
-                onClick={() => handleUiAction({ view: "resume" })}
+                onClick={() => {
+                  stopGuidedTour();
+                  handleUiAction({ view: "resume" });
+                }}
                 className="ae-btn-secondary"
               >
                 Resume
@@ -372,19 +780,62 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
           </Motion.div>
         )}
 
-        {/* Museum-Lit 3D Bust */}
-        <JarvisHeadCanvas
-          visemeController={visemeController}
-          aiState={aiState}
-          docked={docked}
-          onUndock={() => handleUiAction({ view: "hero" })}
-        />
+        {/* Museum-Lit 3D Bust + Anchored Hero Speech Callout Cloud */}
+        <div className={docked ? "ae-bust-dock-slot" : "ae-bust-wrapper"}>
+          {!docked && (
+            <SpeechCalloutCloud
+              visible={callout.visible}
+              text={callout.text}
+              eyebrow={callout.eyebrow}
+              docked={false}
+              isSpeaking={aiState === "speaking"}
+              actionLabel={callout.actionLabel}
+              onAction={
+                callout.actionTarget
+                  ? () => setOpenCaseStudy(callout.actionTarget)
+                  : undefined
+              }
+              onDismiss={() => setCallout((prev) => ({ ...prev, visible: false }))}
+            />
+          )}
+
+          <JarvisHeadCanvas
+            visemeController={visemeController}
+            aiState={aiState}
+            docked={docked}
+            onUndock={() => {
+              stopGuidedTour();
+              handleUiAction({ view: "hero" });
+            }}
+          />
+        </div>
+
+        {docked && (
+          <SpeechCalloutCloud
+            visible={callout.visible}
+            text={callout.text}
+            eyebrow={callout.eyebrow}
+            docked={true}
+            isSpeaking={aiState === "speaking"}
+            actionLabel={callout.actionLabel}
+            onAction={
+              callout.actionTarget
+                ? () => setOpenCaseStudy(callout.actionTarget)
+                : undefined
+            }
+            onDismiss={() => setCallout((prev) => ({ ...prev, visible: false }))}
+          />
+        )}
 
         {/* Editorial Dynamic Stage */}
         <DynamicStage
           activeView={activeView}
           spotlight={spotlight}
-          onNavigate={(view) => handleUiAction({ view })}
+          highlightedCheckpointId={highlightedCheckpointId}
+          onNavigate={(view) => {
+            stopGuidedTour();
+            handleUiAction({ view });
+          }}
           onOpenCaseStudy={(proj) => setOpenCaseStudy(proj)}
           onAskPrompt={handleSendMessage}
         />
@@ -398,6 +849,8 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
         onToggleMute={handleToggleMute}
         isListening={isListening}
         sttSupported={sttSupported}
+        handsFree={handsFree}
+        onToggleHandsFree={handleToggleHandsFree}
         interimTranscript={interimTranscript}
         onToggleMic={handleToggleMic}
         onSendMessage={handleSendMessage}

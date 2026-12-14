@@ -1,4 +1,4 @@
-import { useMemo, useState, lazy, Suspense } from "react";
+import { useEffect, useMemo, useState, lazy, Suspense } from "react";
 import { motion as Motion } from "framer-motion";
 import {
   FiArrowLeft,
@@ -19,6 +19,7 @@ import experience, {
 import projects from "../../data/projects.js";
 import resumePdf from "../../data/Resume.pdf";
 import { PROFILE } from "../../ai/knowledgeIndex.js";
+import { projectCheckpointId } from "../../ai/checkpoints.js";
 
 const PdfCanvasLazy = lazy(() => import("../PdfCanvasFallback.jsx"));
 
@@ -145,9 +146,17 @@ function ExperienceDetailModal({ role, onClose }) {
   );
 }
 
-function ProjectCardEditorial({ project, onOpenCaseStudy, index = 0 }) {
+function ProjectCardEditorial({
+  project,
+  onOpenCaseStudy,
+  index = 0,
+  highlighted = false,
+}) {
+  const cpId = projectCheckpointId(project.title);
   return (
     <Motion.article
+      data-checkpoint={cpId}
+      data-spotlight={highlighted ? "true" : undefined}
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.28, delay: Math.min(index * 0.03, 0.22) }}
@@ -208,6 +217,7 @@ function ProjectCardEditorial({ project, onOpenCaseStudy, index = 0 }) {
 export default function DynamicStage({
   activeView,
   spotlight,
+  highlightedCheckpointId,
   onNavigate,
   onOpenCaseStudy,
   onAskPrompt,
@@ -216,6 +226,16 @@ export default function DynamicStage({
   const [filterId, setFilterId] = useState("all");
   const [openRole, setOpenRole] = useState(null);
   const [copiedEmail, setCopiedEmail] = useState(false);
+
+  useEffect(() => {
+    if (!highlightedCheckpointId) return;
+    const el = document.querySelector(
+      `[data-checkpoint="${highlightedCheckpointId}"]`,
+    );
+    if (el && typeof el.scrollIntoView === "function") {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [highlightedCheckpointId, activeView]);
 
   const filteredProjects = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -304,6 +324,9 @@ export default function DynamicStage({
                     key={p.title}
                     project={p}
                     index={i}
+                    highlighted={
+                      highlightedCheckpointId === projectCheckpointId(p.title)
+                    }
                     onOpenCaseStudy={onOpenCaseStudy}
                   />
                 ))}
@@ -312,7 +335,15 @@ export default function DynamicStage({
           )}
 
           {spotlightRole && (
-            <div className="ae-paper-panel p-6 sm:p-8">
+            <div
+              data-checkpoint={`exp-${spotlightRole.id}`}
+              data-spotlight={
+                highlightedCheckpointId === `exp-${spotlightRole.id}`
+                  ? "true"
+                  : undefined
+              }
+              className="ae-paper-panel p-6 sm:p-8"
+            >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2.5">
@@ -367,7 +398,7 @@ export default function DynamicStage({
 
       {/* EXPERIENCE SUB-PAGE */}
       {activeView === "experience" && (
-        <div className="space-y-5">
+        <div data-checkpoint="section-experience" className="space-y-5">
           <div>
             <p className="ae-section-kicker">Timeline</p>
             <h2 className="mt-1 font-serif text-3xl text-stone-900 sm:text-4xl">
@@ -378,9 +409,14 @@ export default function DynamicStage({
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {experience.map((role, idx) => {
               const isCurrent = role.stints.some((s) => s.current);
+              const cpId = `exp-${role.id}`;
               return (
                 <Motion.article
                   key={role.id}
+                  data-checkpoint={cpId}
+                  data-spotlight={
+                    highlightedCheckpointId === cpId ? "true" : undefined
+                  }
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.26, delay: idx * 0.04 }}
@@ -436,7 +472,7 @@ export default function DynamicStage({
 
       {/* PROJECTS SUB-PAGE */}
       {activeView === "projects" && (
-        <div className="space-y-5">
+        <div data-checkpoint="section-projects" className="space-y-5">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="ae-section-kicker">Archive</p>
@@ -482,6 +518,9 @@ export default function DynamicStage({
                 key={p.title}
                 project={p}
                 index={i}
+                highlighted={
+                  highlightedCheckpointId === projectCheckpointId(p.title)
+                }
                 onOpenCaseStudy={onOpenCaseStudy}
               />
             ))}
@@ -491,7 +530,7 @@ export default function DynamicStage({
 
       {/* RESUME SUB-PAGE */}
       {activeView === "resume" && (
-        <div className="ae-paper-panel p-5 sm:p-8">
+        <div data-checkpoint="section-resume" className="ae-paper-panel p-5 sm:p-8">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="ae-section-kicker">December 2026</p>
@@ -540,7 +579,7 @@ export default function DynamicStage({
 
       {/* SKILLS SUB-PAGE */}
       {activeView === "skills" && (
-        <div className="space-y-5">
+        <div data-checkpoint="section-skills" className="space-y-5">
           <div>
             <p className="ae-section-kicker">Select any skill for context</p>
             <h2 className="mt-1 font-serif text-3xl text-stone-900 sm:text-4xl">
@@ -574,7 +613,7 @@ export default function DynamicStage({
 
       {/* CONTACT SUB-PAGE */}
       {activeView === "contact" && (
-        <div className="ae-paper-panel p-6 sm:p-9">
+        <div data-checkpoint="section-contact" className="ae-paper-panel p-6 sm:p-9">
           <p className="ae-section-kicker">San Francisco, CA</p>
           <h2 className="mt-1 font-serif text-3xl text-stone-900 sm:text-4xl">
             Get in Touch

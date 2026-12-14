@@ -43,6 +43,7 @@ export default [
       "**/*.config.{js,ts}",
       ".*rc.{js,ts}",
       "scripts/**/*.{js,ts}",
+      "api/**/*.{js,ts}",
     ],
     languageOptions: {
       globals: {

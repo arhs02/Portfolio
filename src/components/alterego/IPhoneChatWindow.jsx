@@ -19,6 +19,8 @@ export default function IPhoneChatWindow({
   onToggleMute,
   isListening,
   sttSupported,
+  handsFree,
+  onToggleHandsFree,
   interimTranscript,
   onToggleMic,
   onSendMessage,
@@ -101,6 +103,22 @@ export default function IPhoneChatWindow({
           </div>
 
           <div className="flex items-center gap-1">
+            {sttSupported && (
+              <button
+                type="button"
+                onClick={onToggleHandsFree}
+                className={`ae-handsfree-btn ${
+                  handsFree ? "ae-handsfree-btn--active" : ""
+                }`}
+                title={
+                  handsFree
+                    ? "Hands-free conversation active — click to pause"
+                    : "Enable hands-free back-and-forth voice"
+                }
+              >
+                {handsFree ? "Live" : "Voice"}
+              </button>
+            )}
             <button
               type="button"
               onClick={onToggleMute}
