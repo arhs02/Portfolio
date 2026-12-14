@@ -367,7 +367,7 @@ function ClassicApp({ onSwitchToAlterEgo }) {
         onClick={onSwitchToAlterEgo}
         className="fixed left-5 bottom-5 z-40 veil px-4 py-2 text-[11px] tracking-[0.18em] uppercase text-[var(--ink)] hover:border-[var(--accent)]"
       >
-        3D Alter Ego
+        Studio View
       </button>
 
       <Suspense fallback={null}>

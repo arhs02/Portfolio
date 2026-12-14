@@ -32,7 +32,7 @@ function formatExperienceReply(role) {
 function formatProjectReply(proj) {
   const results = proj.caseStudy?.results?.slice(0, 2).join("; ");
   return `${proj.title} (${proj.year}, ${proj.status}): ${proj.description}${
-    results ? ` Verified results: ${results}.` : ""
+    results ? ` Outcomes: ${results}.` : ""
   }`;
 }
 
@@ -41,18 +41,18 @@ function detectIntentAndAction(rawQuery) {
   const allProjects = getAllProjects();
   const allExp = getAllExperience();
 
-  if (/\b(home|hero|center|reset|back to face|main screen|full screen)\b/.test(q)) {
+  if (/\b(home|hero|center|reset|overview|back|main screen|full screen)\b/.test(q)) {
     return {
       intent: "home",
-      toolCall: { name: "return_home", label: "return_home()", args: {} },
+      toolCall: { name: "return_home", label: "Overview", args: {} },
       uiAction: { view: "hero" },
       reply:
-        "Returning to center stage. Ask me about my work at Blovo Animal Health, my AI research, or any of my 29 projects — I can pull up cards, case studies, or my resume on command.",
+        "Back on the overview. Ask about my current work at Blovo Animal Health, my ML research, or any project — I can pull up case studies or my resume right here.",
       suggestions: [
-        "Current job at Blovo",
-        "Show AI projects",
-        "Open DualWield",
-        "View Resume",
+        "Blovo Animal Health",
+        "Selected AI work",
+        "DualWield",
+        "Resume",
       ],
     };
   }
@@ -70,19 +70,22 @@ function detectIntentAndAction(rawQuery) {
       intent: "project_detail",
       toolCall: {
         name: wantsModal ? "open_case_study" : "spawn_project_cards",
-        label: wantsModal
-          ? `open_case_study("${matchedProject.title}")`
-          : `spawn_project_cards(["${matchedProject.title}"])`,
+        label: matchedProject.title.split(":")[0].trim(),
         args: { titles: [matchedProject.title] },
       },
       uiAction: wantsModal
-        ? { view: "spotlight", spotlightType: "projects", titles: [matchedProject.title], openCaseStudyTitle: matchedProject.title }
+        ? {
+            view: "spotlight",
+            spotlightType: "projects",
+            titles: [matchedProject.title],
+            openCaseStudyTitle: matchedProject.title,
+          }
         : { view: "spotlight", spotlightType: "projects", titles: [matchedProject.title] },
       reply: formatProjectReply(matchedProject),
       suggestions: [
         `Open ${matchedProject.title.split(":")[0]} case study`,
-        "Show all AI projects",
-        "Show experience",
+        "Selected AI work",
+        "Experience",
       ],
     };
   }
@@ -103,44 +106,44 @@ function detectIntentAndAction(rawQuery) {
       intent: "experience_detail",
       toolCall: {
         name: "show_experience",
-        label: `show_experience("${matchedExp.id}")`,
+        label: matchedExp.company,
         args: { companyId: matchedExp.id },
       },
       uiAction: { view: "spotlight", spotlightType: "experience", companyId: matchedExp.id },
       reply: formatExperienceReply(matchedExp),
-      suggestions: ["Show all experience", "View Resume", "Show AI projects"],
+      suggestions: ["All Experience", "Resume", "Selected AI work"],
     };
   }
 
   if (/\b(resume|cv|pdf|download)\b/.test(q)) {
     return {
       intent: "resume",
-      toolCall: { name: "open_resume", label: "open_resume()", args: {} },
+      toolCall: { name: "open_resume", label: "December 2026 Resume", args: {} },
       uiAction: { view: "resume" },
       reply:
-        "Pulling up my latest December 2026 resume now. It covers my current Full Stack Engineer role at Blovo Animal Health, SUNY Research Foundation, Youro, Goodz, DualWield, L-GRIP, and my MS in CSE from UB SUNY.",
-      suggestions: ["Current job at Blovo", "Show AI projects", "Show skills"],
+        "Here is my December 2026 resume. It covers my current role at Blovo Animal Health alongside SUNY Research Foundation, Youro, Goodz, DualWield, L-GRIP, and my MS in Computer Science from UB SUNY.",
+      suggestions: ["Blovo Animal Health", "Selected AI work", "Toolkit"],
     };
   }
 
-  if (/\b(contact|email|linkedin|github|hire|reach|connect|talk)\b/.test(q)) {
+  if (/\b(contact|email|linkedin|github|hire|reach|connect|talk|touch)\b/.test(q)) {
     return {
       intent: "contact",
-      toolCall: { name: "show_contact", label: "show_contact()", args: {} },
+      toolCall: { name: "show_contact", label: "Contact", args: {} },
       uiAction: { view: "contact" },
-      reply: `You can reach me directly at ${PROFILE.email}, connect on LinkedIn (/in/rahman-hussain), or explore my code at github.com/arhs02. I'm based in ${PROFILE.location}.`,
-      suggestions: ["View Resume", "Show experience", "Back to Hero"],
+      reply: `You can write to me at ${PROFILE.email}, connect on LinkedIn (/in/rahman-hussain), or browse my public work on GitHub (/arhs02). I'm based in ${PROFILE.location}.`,
+      suggestions: ["Resume", "All Experience", "Overview"],
     };
   }
 
   if (/\b(skill|stack|tech|toolkit|languages|framework|frameworks)\b/.test(q)) {
     return {
       intent: "skills",
-      toolCall: { name: "show_skills", label: "show_skills()", args: {} },
+      toolCall: { name: "show_skills", label: "Engineering Toolkit", args: {} },
       uiAction: { view: "skills" },
       reply:
-        "Here is my full engineering toolkit: TypeScript, Python, Java, and SQL across React, React Native, Expo, Three.js, Node.js, FastAPI, and Spring Boot — paired with PyTorch, LoRA, FAISS/RAG, PostgreSQL, Supabase, Redis, Kafka, Docker, AWS, and Sentry.",
-      suggestions: ["Show AI projects", "Show experience", "View Resume"],
+        "I work across TypeScript, Python, Java, and SQL with React, React Native, Expo, Three.js, Node.js, FastAPI, and Spring Boot — paired with PyTorch, LoRA, FAISS/RAG, PostgreSQL, Supabase, Redis, Kafka, Docker, AWS, and Sentry.",
+      suggestions: ["Selected AI work", "All Experience", "Resume"],
     };
   }
 
@@ -155,13 +158,13 @@ function detectIntentAndAction(rawQuery) {
       intent: "ai_projects",
       toolCall: {
         name: "spawn_project_cards",
-        label: `spawn_project_cards(filter="ai-ml")`,
+        label: "Selected AI & ML work",
         args: { filter: "ai-ml", titles: aiTitles },
       },
       uiAction: { view: "spotlight", spotlightType: "projects", titles: aiTitles },
       reply:
-        "I've surfaced my top AI engineering builds: DualWield (blind Claude + Gemini cross-checking CLI with hostile-input sandboxing), L-GRIP (3 fused small models beating a fine-tuned 70B model on HDFS logs at ~4.5x speed), Image Indexing & Semantic Search (CLIP + FAISS), and Offline Trend Analyst (local LangGraph + Ollama).",
-      suggestions: ["Open DualWield case study", "Tell me about L-GRIP", "Show all projects"],
+        "Here are my recent AI engineering builds: DualWield (a blind Claude and Gemini review CLI with hostile-input isolation), L-GRIP (three fused small models beating a fine-tuned 70B model on HDFS logs at ~4.5x speed), Image Indexing & Semantic Search, and Offline Trend Analyst.",
+      suggestions: ["Open DualWield case study", "L-GRIP", "All Projects"],
     };
   }
 
@@ -176,13 +179,13 @@ function detectIntentAndAction(rawQuery) {
       intent: "mobile_projects",
       toolCall: {
         name: "spawn_project_cards",
-        label: `spawn_project_cards(filter="mobile")`,
+        label: "Mobile & cross-platform work",
         args: { filter: "mobile", titles: mobileTitles },
       },
       uiAction: { view: "spotlight", spotlightType: "projects", titles: mobileTitles },
       reply:
-        "Showing my mobile builds — including Pantry (Expo + Supabase RLS + Sentry), Pulse, Lock-IN, and SplitVoice — alongside my React Native production work at Blovo Animal Health, Youro, and Goodz.",
-      suggestions: ["Current job at Blovo", "Show all projects", "View Resume"],
+        "Pulling up my mobile work — including Pantry (Expo, Supabase Row Level Security, and Sentry), Pulse, Lock-IN, and SplitVoice — alongside my React Native engineering at Blovo Animal Health, Youro, and Goodz.",
+      suggestions: ["Blovo Animal Health", "All Projects", "Resume"],
     };
   }
 
@@ -191,13 +194,13 @@ function detectIntentAndAction(rawQuery) {
       intent: "experience_all",
       toolCall: {
         name: "show_section",
-        label: `show_section("experience")`,
+        label: "All Experience",
         args: { section: "experience" },
       },
       uiAction: { view: "experience" },
       reply:
-        "Pulling up my engineering timeline: currently Full Stack Engineer at Blovo Animal Health in San Francisco, previously Research Aide at SUNY Research Foundation, Software Engineer Intern at Youro, and Software Engineer at Goodz Pvt. Ltd.",
-      suggestions: ["Current job at Blovo", "Show AI projects", "View Resume"],
+        "Here is my engineering timeline: currently Full Stack Engineer at Blovo Animal Health in San Francisco, previously Research Aide at SUNY Research Foundation, Software Engineer Intern at Youro, and Software Engineer at Goodz Pvt. Ltd.",
+      suggestions: ["Blovo Animal Health", "Selected AI work", "Resume"],
     };
   }
 
@@ -206,13 +209,13 @@ function detectIntentAndAction(rawQuery) {
       intent: "projects_all",
       toolCall: {
         name: "show_section",
-        label: `show_section("projects")`,
+        label: "All Projects",
         args: { section: "projects" },
       },
       uiAction: { view: "projects" },
       reply:
-        "Opening my 29 projects — highlighted by DualWield, L-GRIP, ImmersEstate (deployed live on Vercel with Three.js + PostgreSQL), Pantry, and Image Indexing & Semantic Search. Click any card for the full engineering case study.",
-      suggestions: ["Show AI projects", "ImmersEstate demo", "View Resume"],
+        "Opening the full archive of 29 projects — including DualWield, L-GRIP, ImmersEstate (live on Vercel with Three.js and PostgreSQL), Pantry, and Image Indexing & Semantic Search. Select any project to read its case study.",
+      suggestions: ["Selected AI work", "ImmersEstate", "Resume"],
     };
   }
 
@@ -221,13 +224,13 @@ function detectIntentAndAction(rawQuery) {
       intent: "about",
       toolCall: {
         name: "show_experience",
-        label: `show_experience("blovo")`,
+        label: "Blovo Animal Health",
         args: { companyId: "blovo" },
       },
       uiAction: { view: "hero" },
       reply:
-        "I'm Rahman Hussain — a Software & AI Engineer in San Francisco with an MS in Computer Science from UB SUNY. Right now I'm a Full Stack Engineer at Blovo Animal Health, and I love building multi-agent AI tools like DualWield, low-latency ML pipelines like L-GRIP, and interactive 3D apps like ImmersEstate.",
-      suggestions: ["Show AI projects", "Show experience", "View Resume", "Contact"],
+        "I'm Rahman Hussain — a software and AI engineer in San Francisco with an MS in Computer Science from UB SUNY. I'm currently at Blovo Animal Health, and outside of work I build systems like DualWield, L-GRIP, and ImmersEstate.",
+      suggestions: ["Selected AI work", "All Experience", "Resume", "Get in touch"],
     };
   }
 
@@ -241,12 +244,12 @@ function detectIntentAndAction(rawQuery) {
         intent: "rag_project",
         toolCall: {
           name: "spawn_project_cards",
-          label: `spawn_project_cards(${JSON.stringify(titles)})`,
+          label: top.ref.title.split(":")[0].trim(),
           args: { titles },
         },
         uiAction: { view: "spotlight", spotlightType: "projects", titles },
         reply: formatProjectReply(top.ref),
-        suggestions: ["Show all projects", "Show experience", "Back to Hero"],
+        suggestions: ["All Projects", "All Experience", "Overview"],
       };
     }
     if (top.kind === "experience") {
@@ -254,12 +257,12 @@ function detectIntentAndAction(rawQuery) {
         intent: "rag_experience",
         toolCall: {
           name: "show_experience",
-          label: `show_experience("${top.ref.id}")`,
+          label: top.ref.company,
           args: { companyId: top.ref.id },
         },
         uiAction: { view: "spotlight", spotlightType: "experience", companyId: top.ref.id },
         reply: formatExperienceReply(top.ref),
-        suggestions: ["Show all experience", "Show AI projects", "View Resume"],
+        suggestions: ["All Experience", "Selected AI work", "Resume"],
       };
     }
   }
@@ -269,8 +272,8 @@ function detectIntentAndAction(rawQuery) {
     toolCall: null,
     uiAction: null,
     reply:
-      "I'm Rahman's 3D Alter Ego. Try asking me to show my AI projects, explain what I built at Blovo Animal Health or Youro, open ImmersEstate, or pull up my December 2026 resume.",
-    suggestions: ["Current job at Blovo", "Show AI projects", "View Resume", "Contact"],
+      "Ask about my role at Blovo Animal Health, my experience at Youro or SUNY, projects like DualWield and ImmersEstate, or ask to view my resume.",
+    suggestions: ["Blovo Animal Health", "Selected AI work", "Resume", "Get in touch"],
   };
 }
 
@@ -288,7 +291,7 @@ async function tryGeminiByok(message, localResult, geminiKey) {
     .join("\n");
 
   const systemPrompt =
-    "You are Rahman Hussain's Jarvis-style 3D portfolio alter ego. Answer strictly in first person ('I', 'my'), concisely (2-3 sentences max, spoken-friendly), grounded ONLY in the retrieved facts below. Never invent links or private details about Blovo Animal Health.";
+    "You are Rahman Hussain speaking directly to a visitor on his personal portfolio. Answer strictly in first person ('I', 'my') in a calm, thoughtful, human editorial tone (2-3 sentences max, spoken-friendly), grounded ONLY in the retrieved facts below. Never invent links or private details about Blovo Animal Health.";
 
   const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(cleanKey)}`;
   const res = await fetch(url, {
@@ -300,7 +303,7 @@ async function tryGeminiByok(message, localResult, geminiKey) {
           role: "user",
           parts: [
             {
-              text: `${systemPrompt}\n\nRetrieved portfolio context:\n${contextText}\n\nUI Action already triggered: ${localResult.toolCall ? localResult.toolCall.label : "none"}\n\nVisitor question: ${message}`,
+              text: `${systemPrompt}\n\nRetrieved portfolio context:\n${contextText}\n\nActive page context: ${localResult.toolCall ? localResult.toolCall.label : "Overview"}\n\nVisitor question: ${message}`,
             },
           ],
         },
@@ -318,17 +321,17 @@ async function tryGeminiByok(message, localResult, geminiKey) {
 export async function askAlterEgo(message, options = {}) {
   const local = detectIntentAndAction(message);
   let reply = local.reply;
-  let engine = "Local Hybrid RAG ($0)";
+  let engine = "Local";
 
   if (options.geminiKey) {
     try {
       const enhanced = await tryGeminiByok(message, local, options.geminiKey);
       if (enhanced) {
         reply = enhanced;
-        engine = "Gemini BYOK + Local RAG ($0)";
+        engine = "Gemini BYOK";
       }
     } catch {
-      // Fallback cleanly to local Hybrid RAG
+      // Fallback cleanly to local reply
     }
   }
 

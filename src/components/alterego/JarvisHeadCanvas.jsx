@@ -1,66 +1,77 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
-
-const STATE_PALETTES = {
-  idle: { primary: 0x38bdf8, accent: 0x818cf8, glow: 0.72 },
-  listening: { primary: 0x34d399, accent: 0x22d3ee, glow: 1.05 },
-  thinking: { primary: 0xa78bfa, accent: 0xfbbf24, glow: 0.95 },
-  speaking: { primary: 0x22d3ee, accent: 0xf59e0b, glow: 1.25 },
-};
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
 function createSculptedHeadGeometry() {
-  const geo = new THREE.SphereGeometry(1, 56, 48);
+  const geo = new THREE.SphereGeometry(1, 72, 60);
   const pos = geo.attributes.position;
   const v = new THREE.Vector3();
 
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i);
 
-    // Elongate vertically into anatomical head proportions
-    v.y *= 1.32;
-    v.x *= 0.9;
+    // Classic sculptural cranium proportions
+    v.y *= 1.3;
+    v.x *= 0.88;
     v.z *= 0.98;
 
-    // Taper lower jaw and chin (y < 0)
-    if (v.y < 0) {
-      const t = Math.min(1, Math.abs(v.y) / 1.32);
-      const jawTaper = 1 - t * 0.42;
+    // Slight temple narrowing above brow
+    if (v.y > 0.2) {
+      const templeT = Math.min(1, (v.y - 0.2) / 1.1);
+      v.x *= 1 - templeT * 0.06;
+    }
+
+    // Refined jawline & chin taper below cheekbone line
+    if (v.y < 0.02) {
+      const t = Math.min(1, Math.abs(v.y - 0.02) / 1.32);
+      const jawTaper = 1 - Math.pow(t, 1.15) * 0.44;
       v.x *= jawTaper;
-      v.z *= 1 - t * 0.16;
-      // Forward chin prominence
-      if (v.z > 0.18 && v.y < -0.65) {
-        v.z += 0.12 * (1 - Math.abs(v.x) * 1.4);
+      v.z *= 1 - Math.pow(t, 1.25) * 0.16;
+
+      // Sculpted chin prominence
+      if (v.z > 0.16 && v.y < -0.62) {
+        const chinX = Math.exp(-Math.pow(v.x / 0.24, 2));
+        const chinY = Math.exp(-Math.pow((v.y + 0.98) / 0.24, 2));
+        v.z += chinX * chinY * 0.14;
       }
     }
 
-    // Subtle temple & cheek hollows + brow ridge on front face
-    if (v.z > 0.2) {
-      // Brow ridge
-      const browFactor = Math.exp(-Math.pow((v.y - 0.34) / 0.14, 2));
-      v.z += browFactor * 0.085 * (1 - Math.min(1, Math.abs(v.x) * 1.1));
+    // Facial planes on front hemisphere
+    if (v.z > 0.12) {
+      // Soft brow plane
+      const browY = Math.exp(-Math.pow((v.y - 0.34) / 0.13, 2));
+      const browX = 1 - Math.min(1, Math.pow(v.x / 0.72, 2));
+      v.z += browY * browX * 0.075;
 
-      // Eye socket recesses
-      const leftEyeDist = Math.hypot(v.x + 0.31, v.y - 0.16);
-      const rightEyeDist = Math.hypot(v.x - 0.31, v.y - 0.16);
-      const eyeSocket =
-        Math.exp(-Math.pow(leftEyeDist / 0.18, 2)) +
-        Math.exp(-Math.pow(rightEyeDist / 0.18, 2));
-      v.z -= eyeSocket * 0.11;
+      // Orbital eye recesses
+      const leftEyeDist = Math.hypot(v.x + 0.29, v.y - 0.14);
+      const rightEyeDist = Math.hypot(v.x - 0.29, v.y - 0.14);
+      const eyeRecess =
+        Math.exp(-Math.pow(leftEyeDist / 0.17, 2)) +
+        Math.exp(-Math.pow(rightEyeDist / 0.17, 2));
+      v.z -= eyeRecess * 0.125;
 
-      // Cheekbone contour
-      const leftCheek = Math.hypot(v.x + 0.42, v.y + 0.12);
-      const rightCheek = Math.hypot(v.x - 0.42, v.y + 0.12);
+      // Sculpted cheekbones
+      const leftCheek = Math.hypot(v.x + 0.42, v.y + 0.1);
+      const rightCheek = Math.hypot(v.x - 0.42, v.y + 0.1);
       const cheek =
         Math.exp(-Math.pow(leftCheek / 0.24, 2)) +
         Math.exp(-Math.pow(rightCheek / 0.24, 2));
-      v.z += cheek * 0.065;
+      v.z += cheek * 0.068;
 
-      // Nose bridge
-      const noseX = Math.exp(-Math.pow(v.x / 0.1, 2));
-      const noseY = v.y > -0.26 && v.y < 0.28 ? 1 - Math.abs(v.y - 0.02) / 0.3 : 0;
-      if (noseY > 0) {
-        v.z += noseX * noseY * 0.19;
-      }
+      // Nasal bridge + subtle tip
+      const noseX = Math.exp(-Math.pow(v.x / 0.095, 2));
+      const noseBody =
+        v.y > -0.25 && v.y < 0.28
+          ? Math.max(0, 1 - Math.abs(v.y - 0.02) / 0.3)
+          : 0;
+      const noseTip = Math.exp(-Math.pow((v.y + 0.16) / 0.09, 2));
+      v.z += noseX * (noseBody * 0.185 + noseTip * 0.06);
+
+      // Subtle mouth recess so sculpted lips sit cleanly
+      const mouthX = Math.exp(-Math.pow(v.x / 0.24, 2));
+      const mouthY = Math.exp(-Math.pow((v.y + 0.46) / 0.11, 2));
+      v.z -= mouthX * mouthY * 0.045;
     }
 
     pos.setXYZ(i, v.x, v.y, v.z);
@@ -70,50 +81,84 @@ function createSculptedHeadGeometry() {
   return geo;
 }
 
-function SvgHologramFallback({ state, docked, onUndock }) {
+function createGalleryBustBaseGeometry() {
+  // Architectural museum bust shoulders & collar profile
+  const pts = [
+    new THREE.Vector2(0.0, -2.02),
+    new THREE.Vector2(0.76, -2.02),
+    new THREE.Vector2(0.76, -1.9),
+    new THREE.Vector2(0.88, -1.82),
+    new THREE.Vector2(1.06, -1.66),
+    new THREE.Vector2(0.86, -1.48),
+    new THREE.Vector2(0.42, -1.32),
+    new THREE.Vector2(0.29, -1.04),
+    new THREE.Vector2(0.0, -1.04),
+  ];
+  const geo = new THREE.LatheGeometry(pts, 64);
+  geo.scale(1.16, 1.0, 0.72);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function createSoftShadowTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    const grad = ctx.createRadialGradient(128, 128, 12, 128, 128, 124);
+    grad.addColorStop(0, "rgba(20, 20, 19, 0.22)");
+    grad.addColorStop(0.55, "rgba(20, 20, 19, 0.08)");
+    grad.addColorStop(1, "rgba(20, 20, 19, 0)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 256);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function SvgBustFallback({ state, docked, onUndock }) {
   return (
     <div
       className={`ae-head-fallback ${docked ? "ae-head-fallback--docked" : ""}`}
       onClick={docked ? onUndock : undefined}
       role={docked ? "button" : undefined}
       tabIndex={docked ? 0 : undefined}
-      aria-label={docked ? "Expand 3D Alter Ego to center stage" : undefined}
+      aria-label={docked ? "Return to overview" : undefined}
     >
-      <svg viewBox="0 0 240 240" className="w-full h-full">
+      <svg viewBox="0 0 240 240" className="h-full w-full">
         <defs>
-          <radialGradient id="aeCoreGrad" cx="50%" cy="45%" r="55%">
-            <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.45" />
-            <stop offset="65%" stopColor="#0ea5e9" stopOpacity="0.12" />
-            <stop offset="100%" stopColor="#020617" stopOpacity="0" />
+          <radialGradient id="aeStoneGrad" cx="42%" cy="34%" r="60%">
+            <stop offset="0%" stopColor="#faf7f2" />
+            <stop offset="70%" stopColor="#dfd8cc" />
+            <stop offset="100%" stopColor="#c7beb0" />
           </radialGradient>
         </defs>
-        <circle cx="120" cy="120" r="106" fill="url(#aeCoreGrad)" />
-        <circle
-          cx="120"
-          cy="120"
-          r="92"
-          fill="none"
-          stroke="rgba(56,189,248,0.45)"
-          strokeWidth="1.5"
-          strokeDasharray="8 6"
+        <ellipse cx="120" cy="206" rx="54" ry="10" fill="rgba(20,20,19,0.1)" />
+        <path
+          d="M 76 196 Q 82 158 102 150 L 102 130 L 138 130 L 138 150 Q 158 158 164 196 Z"
+          fill="url(#aeStoneGrad)"
+          stroke="rgba(20,20,19,0.14)"
+          strokeWidth="1"
         />
         <ellipse
           cx="120"
-          cy="115"
-          rx="48"
-          ry="64"
-          fill="rgba(15,23,42,0.75)"
-          stroke="#38bdf8"
-          strokeWidth="1.75"
+          cy="94"
+          rx="42"
+          ry="54"
+          fill="url(#aeStoneGrad)"
+          stroke="rgba(20,20,19,0.14)"
+          strokeWidth="1"
         />
-        <ellipse cx="101" cy="103" rx="9" ry="4" fill="#67e8f9" />
-        <ellipse cx="139" cy="103" rx="9" ry="4" fill="#67e8f9" />
+        <ellipse cx="104" cy="86" rx="5.5" ry="3.8" fill="#1c1917" />
+        <ellipse cx="136" cy="86" rx="5.5" ry="3.8" fill="#1c1917" />
         <ellipse
           cx="120"
-          cy="146"
-          rx="16"
-          ry={state === "speaking" ? 8 : 2.5}
-          fill="#22d3ee"
+          cy="121"
+          rx="12"
+          ry={state === "speaking" ? 5.5 : 1.6}
+          fill="#292524"
         />
       </svg>
     </div>
@@ -175,237 +220,191 @@ export default function JarvisHeadCanvas({
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setClearColor(0x000000, 0);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.06;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
     mount.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
-    camera.position.set(0, 0.08, 5.2);
 
-    // Lighting rig
-    const ambient = new THREE.AmbientLight(0x8be9fd, 0.55);
-    scene.add(ambient);
+    // Museum studio IBL environment for realistic satin porcelain highlights
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const roomEnv = new RoomEnvironment();
+    const envTarget = pmrem.fromScene(roomEnv, 0.04);
+    scene.environment = envTarget.texture;
+    roomEnv.dispose();
+    pmrem.dispose();
 
-    const keyLight = new THREE.DirectionalLight(0x38bdf8, 2.2);
-    keyLight.position.set(2.4, 3.0, 3.6);
+    const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
+    camera.position.set(0, -0.25, 6.45);
+
+    // Three-point gallery lighting tuned for crisp sculptural shadow relief
+    const hemi = new THREE.HemisphereLight(0xfffaf2, 0x8f8578, 0.52);
+    scene.add(hemi);
+
+    const keyLight = new THREE.DirectionalLight(0xfff4e0, 2.25);
+    keyLight.position.set(3.2, 3.8, 3.8);
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x818cf8, 1.8);
-    rimLight.position.set(-3.2, 1.4, -2.5);
-    scene.add(rimLight);
+    const fillLight = new THREE.DirectionalLight(0xc7d7ea, 0.45);
+    fillLight.position.set(-3.6, 0.8, 1.8);
+    scene.add(fillLight);
 
-    const speechLight = new THREE.PointLight(0x22d3ee, 1.2, 6);
-    speechLight.position.set(0, -0.35, 1.8);
-    scene.add(speechLight);
+    const rimLight = new THREE.DirectionalLight(0xeecba0, 1.45);
+    rimLight.position.set(-2.2, 2.6, -3.2);
+    scene.add(rimLight);
 
     // Root bust group
     const bustRoot = new THREE.Group();
+    bustRoot.position.y = 0.34;
     scene.add(bustRoot);
 
     const headPivot = new THREE.Group();
     bustRoot.add(headPivot);
 
-    // Sculpted holographic head core + wireframe lattice + particle shell
+    // Warm satin limestone / porcelain material with rich studio shading
+    const alabasterMat = new THREE.MeshPhysicalMaterial({
+      color: 0xddd4c6,
+      roughness: 0.46,
+      metalness: 0.03,
+      clearcoat: 0.16,
+      clearcoatRoughness: 0.34,
+      sheen: 0.3,
+      sheenRoughness: 0.68,
+      sheenColor: new THREE.Color(0xfffaf2),
+      envMapIntensity: 0.65,
+    });
+
     const headGeo = createSculptedHeadGeometry();
+    const headMesh = new THREE.Mesh(headGeo, alabasterMat);
+    headPivot.add(headMesh);
 
-    const coreMat = new THREE.MeshPhysicalMaterial({
-      color: 0x071426,
-      emissive: 0x0a2e4d,
-      emissiveIntensity: 0.7,
+    // Subtle sculptural ears on left/right sides
+    const earGeo = new THREE.SphereGeometry(0.18, 24, 20);
+    earGeo.scale(0.36, 1.12, 0.62);
+    const leftEar = new THREE.Mesh(earGeo, alabasterMat);
+    leftEar.position.set(-0.87, -0.02, -0.06);
+    leftEar.rotation.z = 0.08;
+    const rightEar = new THREE.Mesh(earGeo, alabasterMat);
+    rightEar.position.set(0.87, -0.02, -0.06);
+    rightEar.rotation.z = -0.08;
+    headPivot.add(leftEar, rightEar);
+
+    // Sculpted gallery shoulders & pedestal
+    const bustBaseGeo = createGalleryBustBaseGeometry();
+    const bustBaseMesh = new THREE.Mesh(bustBaseGeo, alabasterMat);
+    bustRoot.add(bustBaseMesh);
+
+    // Matte warm-bronze architectural plinth trim
+    const plinthGeo = new THREE.CylinderGeometry(0.89, 0.92, 0.1, 64);
+    const bronzeMat = new THREE.MeshStandardMaterial({
+      color: 0xb69568,
+      metalness: 0.78,
+      roughness: 0.3,
+      envMapIntensity: 1.1,
+    });
+    const plinthMesh = new THREE.Mesh(plinthGeo, bronzeMat);
+    plinthMesh.position.set(0, -2.05, 0);
+    plinthMesh.scale.set(1.0, 1.0, 0.72);
+    bustRoot.add(plinthMesh);
+
+    // Razor-thin floating bronze presence ring around base
+    const accentRingGeo = new THREE.TorusGeometry(1.18, 0.0085, 12, 96);
+    const accentRingMat = new THREE.MeshStandardMaterial({
+      color: 0xb89668,
+      metalness: 0.84,
       roughness: 0.24,
-      metalness: 0.35,
-      transparent: true,
-      opacity: 0.9,
-      clearcoat: 0.85,
-      clearcoatRoughness: 0.18,
-    });
-    const headCore = new THREE.Mesh(headGeo, coreMat);
-    headPivot.add(headCore);
-
-    const wireMat = new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
-      wireframe: true,
-      transparent: true,
-      opacity: 0.22,
-    });
-    const headWire = new THREE.Mesh(headGeo, wireMat);
-    headWire.scale.setScalar(1.012);
-    headPivot.add(headWire);
-
-    const cloudMat = new THREE.PointsMaterial({
-      color: 0x67e8f9,
-      size: 0.022,
       transparent: true,
       opacity: 0.52,
-      blending: THREE.AdditiveBlending,
+    });
+    const accentRing = new THREE.Mesh(accentRingGeo, accentRingMat);
+    accentRing.rotation.x = Math.PI / 2;
+    accentRing.position.set(0, -1.92, 0);
+    bustRoot.add(accentRing);
+
+    // Grounded contact shadow disc
+    const shadowTex = createSoftShadowTexture();
+    const shadowGeo = new THREE.PlaneGeometry(3.2, 2.4);
+    const shadowMat = new THREE.MeshBasicMaterial({
+      map: shadowTex,
+      transparent: true,
       depthWrite: false,
+      opacity: 0.85,
     });
-    const headPoints = new THREE.Points(headGeo, cloudMat);
-    headPoints.scale.setScalar(1.028);
-    headPivot.add(headPoints);
+    const shadowDisc = new THREE.Mesh(shadowGeo, shadowMat);
+    shadowDisc.rotation.x = -Math.PI / 2;
+    shadowDisc.position.set(0, -2.14, 0);
+    bustRoot.add(shadowDisc);
 
-    // Stylized neck / collar pedestal
-    const neckGeo = new THREE.CylinderGeometry(0.32, 0.44, 0.72, 24, 1, true);
-    const neckMat = new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
-      wireframe: true,
-      transparent: true,
-      opacity: 0.32,
-    });
-    const neckMesh = new THREE.Mesh(neckGeo, neckMat);
-    neckMesh.position.set(0, -1.36, -0.06);
-    bustRoot.add(neckMesh);
-
-    const collarGeo = new THREE.TorusGeometry(0.62, 0.016, 12, 64);
-    const collarMat = new THREE.MeshBasicMaterial({
-      color: 0x22d3ee,
-      transparent: true,
-      opacity: 0.55,
-    });
-    const collarRing = new THREE.Mesh(collarGeo, collarMat);
-    collarRing.rotation.x = Math.PI / 2;
-    collarRing.position.set(0, -1.65, -0.04);
-    bustRoot.add(collarRing);
-
-    // Expressive eyes + blink lids
+    // Expressive obsidian-glass eyes + sculpted eyelids
     const eyeGroup = new THREE.Group();
-    eyeGroup.position.set(0, 0.17, 0.82);
+    eyeGroup.position.set(0, 0.14, 0.82);
     headPivot.add(eyeGroup);
 
-    const eyeGeo = new THREE.SphereGeometry(0.088, 20, 16);
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xa5f3fc });
-    const leftEye = new THREE.Mesh(eyeGeo, eyeMat);
-    leftEye.scale.set(1.3, 0.72, 0.55);
+    const eyeGeo = new THREE.SphereGeometry(0.082, 28, 24);
+    const obsidianEyeMat = new THREE.MeshPhysicalMaterial({
+      color: 0x161515,
+      roughness: 0.05,
+      metalness: 0.1,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.05,
+      envMapIntensity: 1.4,
+    });
+    const leftEye = new THREE.Mesh(eyeGeo, obsidianEyeMat);
+    leftEye.scale.set(1.22, 0.72, 0.56);
     leftEye.position.set(-0.29, 0, 0);
 
-    const rightEye = new THREE.Mesh(eyeGeo, eyeMat);
-    rightEye.scale.set(1.3, 0.72, 0.55);
+    const rightEye = new THREE.Mesh(eyeGeo, obsidianEyeMat);
+    rightEye.scale.set(1.22, 0.72, 0.56);
     rightEye.position.set(0.29, 0, 0);
 
-    const irisGeo = new THREE.RingGeometry(0.08, 0.11, 24);
-    const irisMat = new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0.8,
-    });
-    const leftIris = new THREE.Mesh(irisGeo, irisMat);
-    leftIris.position.set(-0.29, 0, 0.05);
-    const rightIris = new THREE.Mesh(irisGeo, irisMat);
-    rightIris.position.set(0.29, 0, 0.05);
+    const lidGeo = new THREE.SphereGeometry(0.088, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.55);
+    const leftLid = new THREE.Mesh(lidGeo, alabasterMat);
+    leftLid.scale.set(1.25, 0.78, 0.62);
+    leftLid.position.set(-0.29, 0.01, 0.005);
 
-    eyeGroup.add(leftEye, rightEye, leftIris, rightIris);
+    const rightLid = new THREE.Mesh(lidGeo, alabasterMat);
+    rightLid.scale.set(1.25, 0.78, 0.62);
+    rightLid.position.set(0.29, 0.01, 0.005);
 
-    // Articulated Jaw + Lip-Sync Mouth Rig
-    const jawPivot = new THREE.Group();
-    jawPivot.position.set(0, -0.36, 0.24);
-    headPivot.add(jawPivot);
+    eyeGroup.add(leftEye, rightEye, leftLid, rightLid);
 
-    const jawMeshGeo = new THREE.TorusGeometry(0.32, 0.014, 10, 32, Math.PI);
-    const jawWireMat = new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
-      transparent: true,
-      opacity: 0.6,
-    });
-    const jawContour = new THREE.Mesh(jawMeshGeo, jawWireMat);
-    jawContour.rotation.x = Math.PI * 0.86;
-    jawContour.rotation.z = Math.PI;
-    jawContour.position.set(0, -0.25, 0.34);
-    jawPivot.add(jawContour);
-
-    // Luminous mouth aperture + lip-sync bars
+    // Sculpted Mouth & Articulated Jaw Lip-Sync Rig
     const mouthGroup = new THREE.Group();
-    mouthGroup.position.set(0, -0.45, 0.86);
+    mouthGroup.position.set(0, -0.46, 0.84);
     headPivot.add(mouthGroup);
 
-    const mouthRingGeo = new THREE.TorusGeometry(0.16, 0.014, 12, 36);
-    const mouthRingMat = new THREE.MeshBasicMaterial({
-      color: 0x67e8f9,
-      transparent: true,
-      opacity: 0.9,
+    const mouthCavityGeo = new THREE.SphereGeometry(0.115, 24, 16);
+    mouthCavityGeo.scale(1.25, 0.48, 0.35);
+    const mouthCavityMat = new THREE.MeshStandardMaterial({
+      color: 0x26211e,
+      roughness: 0.85,
+      metalness: 0.0,
     });
-    const mouthRing = new THREE.Mesh(mouthRingGeo, mouthRingMat);
-    mouthGroup.add(mouthRing);
+    const mouthCavity = new THREE.Mesh(mouthCavityGeo, mouthCavityMat);
+    mouthCavity.position.z = -0.01;
+    mouthGroup.add(mouthCavity);
 
-    const mouthInnerGeo = new THREE.CircleGeometry(0.145, 32);
-    const mouthInnerMat = new THREE.MeshBasicMaterial({
-      color: 0x22d3ee,
-      transparent: true,
-      opacity: 0.35,
-      blending: THREE.AdditiveBlending,
+    const upperLipGeo = new THREE.TorusGeometry(0.125, 0.022, 14, 32, Math.PI);
+    const lipMat = new THREE.MeshPhysicalMaterial({
+      color: 0xc8bdb0,
+      roughness: 0.42,
+      metalness: 0.02,
+      clearcoat: 0.2,
     });
-    const mouthInner = new THREE.Mesh(mouthInnerGeo, mouthInnerMat);
-    mouthInner.position.z = -0.005;
-    mouthGroup.add(mouthInner);
+    const upperLip = new THREE.Mesh(upperLipGeo, lipMat);
+    upperLip.rotation.z = 0;
+    upperLip.rotation.x = 0.2;
+    upperLip.position.set(0, 0.006, 0.018);
+    upperLip.scale.set(1.15, 0.38, 0.75);
+    mouthGroup.add(upperLip);
 
-    // Jarvis HUD orbital rings
-    const hudGroup = new THREE.Group();
-    bustRoot.add(hudGroup);
-
-    const ring1Geo = new THREE.TorusGeometry(1.75, 0.011, 8, 96);
-    const ring1Mat = new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
-      transparent: true,
-      opacity: 0.32,
-    });
-    const ring1 = new THREE.Mesh(ring1Geo, ring1Mat);
-    ring1.rotation.x = 1.15;
-    ring1.rotation.y = 0.25;
-    hudGroup.add(ring1);
-
-    const ring2Geo = new THREE.TorusGeometry(2.05, 0.009, 8, 96, Math.PI * 1.45);
-    const ring2Mat = new THREE.MeshBasicMaterial({
-      color: 0x818cf8,
-      transparent: true,
-      opacity: 0.36,
-    });
-    const ring2 = new THREE.Mesh(ring2Geo, ring2Mat);
-    ring2.rotation.x = -0.82;
-    ring2.rotation.y = -0.45;
-    hudGroup.add(ring2);
-
-    // 36-bar radial audio equalizer halo
-    const eqGroup = new THREE.Group();
-    eqGroup.position.set(0, -0.05, -0.45);
-    hudGroup.add(eqGroup);
-
-    const eqCount = 36;
-    const eqBars = [];
-    const eqGeo = new THREE.BoxGeometry(0.024, 0.14, 0.024);
-    for (let i = 0; i < eqCount; i++) {
-      const mat = new THREE.MeshBasicMaterial({
-        color: 0x38bdf8,
-        transparent: true,
-        opacity: 0.55,
-      });
-      const bar = new THREE.Mesh(eqGeo, mat);
-      const angle = (i / eqCount) * Math.PI * 2;
-      const radius = 1.62;
-      bar.position.set(Math.cos(angle) * radius, Math.sin(angle) * radius, 0);
-      bar.rotation.z = angle - Math.PI / 2;
-      eqGroup.add(bar);
-      eqBars.push({ bar, angle, mat });
-    }
-
-    // Ambient neural starfield
-    const starCount = 260;
-    const starPositions = new Float32Array(starCount * 3);
-    for (let i = 0; i < starCount; i++) {
-      starPositions[i * 3] = (Math.random() - 0.5) * 9.5;
-      starPositions[i * 3 + 1] = (Math.random() - 0.5) * 7.5;
-      starPositions[i * 3 + 2] = -1.2 - Math.random() * 5.0;
-    }
-    const starGeo = new THREE.BufferGeometry();
-    starGeo.setAttribute("position", new THREE.BufferAttribute(starPositions, 3));
-    const starMat = new THREE.PointsMaterial({
-      color: 0x7dd3fc,
-      size: 0.032,
-      transparent: true,
-      opacity: 0.55,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    const stars = new THREE.Points(starGeo, starMat);
-    scene.add(stars);
+    const lowerLip = new THREE.Mesh(upperLipGeo, lipMat);
+    lowerLip.rotation.z = Math.PI;
+    lowerLip.rotation.x = -0.2;
+    lowerLip.position.set(0, -0.012, 0.016);
+    lowerLip.scale.set(1.06, 0.42, 0.75);
+    mouthGroup.add(lowerLip);
 
     const resize = () => {
       if (!mount) return;
@@ -421,29 +420,13 @@ export default function JarvisHeadCanvas({
     ro.observe(mount);
 
     let rafId = 0;
-    let nextBlinkAt = performance.now() + 2600;
+    let nextBlinkAt = performance.now() + 2800;
     let blinkProgress = 0;
-    const targetPrimary = new THREE.Color(STATE_PALETTES.idle.primary);
-    const targetAccent = new THREE.Color(STATE_PALETTES.idle.accent);
-    const curPrimary = new THREE.Color(STATE_PALETTES.idle.primary);
-    const curAccent = new THREE.Color(STATE_PALETTES.idle.accent);
 
     const animate = (now) => {
       rafId = requestAnimationFrame(animate);
       const t = now * 0.001;
       const stateKey = aiStateRef.current;
-      const palette = STATE_PALETTES[stateKey] || STATE_PALETTES.idle;
-
-      targetPrimary.setHex(palette.primary);
-      targetAccent.setHex(palette.accent);
-      curPrimary.lerp(targetPrimary, 0.08);
-      curAccent.lerp(targetAccent, 0.08);
-
-      wireMat.color.copy(curPrimary);
-      ring1Mat.color.copy(curPrimary);
-      ring2Mat.color.copy(curAccent);
-      collarMat.color.copy(curPrimary);
-      speechLight.color.copy(curPrimary);
 
       const viseme = visemeController?.sample(now) || {
         jawOpen: 0.03,
@@ -452,83 +435,61 @@ export default function JarvisHeadCanvas({
         energy: 0.04,
       };
 
-      // Organic idle hover + speaking nod
       const isSpeaking = stateKey === "speaking";
       const isThinking = stateKey === "thinking";
       const isListening = stateKey === "listening";
 
+      // Spring-damped gaze & natural breathing posture
+      const gazeMult = dockedRef.current ? 0.26 : 0.32;
       const targetYaw =
-        pointerRef.current.x * (dockedRef.current ? 0.28 : 0.36) +
-        Math.sin(t * 0.65) * 0.08 +
-        (isSpeaking ? Math.sin(t * 5.2) * 0.04 : 0);
+        pointerRef.current.x * gazeMult +
+        Math.sin(t * 0.45) * 0.055 +
+        (isSpeaking ? Math.sin(t * 3.8) * 0.028 : 0);
       const targetPitch =
-        pointerRef.current.y * 0.2 +
-        Math.sin(t * 0.9) * 0.04 +
-        (isThinking ? -0.09 : 0) +
-        (isSpeaking ? Math.sin(t * 7.8) * 0.035 * viseme.energy : 0);
+        pointerRef.current.y * 0.16 +
+        Math.sin(t * 0.65) * 0.025 +
+        (isThinking ? -0.06 : 0) +
+        (isSpeaking ? Math.sin(t * 5.6) * 0.022 * viseme.energy : 0);
 
-      headPivot.rotation.y += (targetYaw - headPivot.rotation.y) * 0.08;
-      headPivot.rotation.x += (targetPitch - headPivot.rotation.x) * 0.08;
-      bustRoot.position.y = Math.sin(t * 1.35) * 0.07;
+      headPivot.rotation.y += (targetYaw - headPivot.rotation.y) * 0.065;
+      headPivot.rotation.x += (targetPitch - headPivot.rotation.x) * 0.065;
+      bustRoot.position.y = 0.34 + Math.sin(t * 1.1) * 0.025;
 
-      // Eye blinking
+      // Natural eyelid blink
       if (now >= nextBlinkAt) {
         blinkProgress = 1;
-        nextBlinkAt = now + 2600 + Math.random() * 2800;
+        nextBlinkAt = now + 3000 + Math.random() * 2800;
       }
       if (blinkProgress > 0) {
-        blinkProgress = Math.max(0, blinkProgress - 0.14);
+        blinkProgress = Math.max(0, blinkProgress - 0.15);
       }
-      const eyeOpenScale = 1 - Math.sin(blinkProgress * Math.PI) * 0.88;
-      leftEye.scale.y = 0.72 * eyeOpenScale;
-      rightEye.scale.y = 0.72 * eyeOpenScale;
-      leftIris.scale.y = eyeOpenScale;
-      rightIris.scale.y = eyeOpenScale;
+      const blinkWave = Math.sin(blinkProgress * Math.PI);
+      leftLid.rotation.x = -0.35 + blinkWave * 1.3;
+      rightLid.rotation.x = -0.35 + blinkWave * 1.3;
 
-      // Lip-sync jaw + glowing mouth aperture
-      const jawFactor = isSpeaking ? viseme.jawOpen : isListening ? 0.09 : 0.03;
-      const widthFactor = isSpeaking ? viseme.mouthWidth : 0.52;
+      // Subtle, believable lip-sync articulation
+      const jawFactor = isSpeaking ? viseme.jawOpen : isListening ? 0.06 : 0.02;
+      const widthFactor = isSpeaking ? viseme.mouthWidth : 0.5;
 
-      jawPivot.rotation.x = jawFactor * 0.24;
-      mouthGroup.position.y = -0.45 - jawFactor * 0.05;
-
-      mouthRing.scale.set(
-        0.72 + widthFactor * 0.62,
-        0.16 + jawFactor * 1.18,
-        1,
+      mouthCavity.scale.set(
+        0.92 + widthFactor * 0.45,
+        0.18 + jawFactor * 1.05,
+        0.35,
       );
-      mouthInner.scale.set(
-        0.68 + widthFactor * 0.58,
-        0.14 + jawFactor * 1.15,
-        1,
-      );
-      mouthInnerMat.opacity = 0.18 + jawFactor * 0.72;
-      speechLight.intensity = 0.8 + viseme.energy * 2.2;
+      upperLip.position.y = 0.008 + jawFactor * 0.016;
+      upperLip.scale.set(0.95 + widthFactor * 0.35, 0.38, 0.75);
+      lowerLip.position.y = -0.012 - jawFactor * 0.072;
+      lowerLip.scale.set(0.9 + widthFactor * 0.32, 0.42, 0.75);
 
-      // Orbital rings & equalizer halo
-      const ringSpeed = isThinking ? 1.6 : isSpeaking ? 1.15 : 0.45;
-      ring1.rotation.z += 0.004 * ringSpeed;
-      ring2.rotation.z -= 0.0055 * ringSpeed;
-      eqGroup.rotation.z += 0.0018;
-
-      const eqBaseEnergy = isSpeaking
-        ? viseme.energy
+      // Subtle bronze plinth ring response
+      const ringScale = isSpeaking
+        ? 1 + viseme.energy * 0.055
         : isListening
-          ? 0.42 + Math.sin(t * 4) * 0.18
-          : isThinking
-            ? 0.35 + Math.cos(t * 5) * 0.15
-            : 0.08;
+          ? 1.03 + Math.sin(t * 3.2) * 0.02
+          : 1.0;
+      accentRing.scale.set(ringScale, ringScale * 0.72, 1);
+      accentRingMat.opacity = isSpeaking || isListening ? 0.82 : 0.45;
 
-      for (let i = 0; i < eqCount; i++) {
-        const { bar, angle, mat } = eqBars[i];
-        const wave = 0.5 + 0.5 * Math.sin(t * 9.5 + angle * 4.0);
-        const h = 0.45 + eqBaseEnergy * (1.1 + wave * 1.6);
-        bar.scale.y = h;
-        mat.color.copy(i % 2 === 0 ? curPrimary : curAccent);
-        mat.opacity = 0.28 + eqBaseEnergy * 0.65;
-      }
-
-      stars.rotation.y = t * 0.025;
       renderer.render(scene, camera);
     };
 
@@ -538,31 +499,24 @@ export default function JarvisHeadCanvas({
       cancelAnimationFrame(rafId);
       ro.disconnect();
       headGeo.dispose();
-      coreMat.dispose();
-      wireMat.dispose();
-      cloudMat.dispose();
-      neckGeo.dispose();
-      neckMat.dispose();
-      collarGeo.dispose();
-      collarMat.dispose();
+      earGeo.dispose();
+      bustBaseGeo.dispose();
+      plinthGeo.dispose();
+      accentRingGeo.dispose();
+      shadowGeo.dispose();
       eyeGeo.dispose();
-      eyeMat.dispose();
-      irisGeo.dispose();
-      irisMat.dispose();
-      jawMeshGeo.dispose();
-      jawWireMat.dispose();
-      mouthRingGeo.dispose();
-      mouthRingMat.dispose();
-      mouthInnerGeo.dispose();
-      mouthInnerMat.dispose();
-      ring1Geo.dispose();
-      ring1Mat.dispose();
-      ring2Geo.dispose();
-      ring2Mat.dispose();
-      eqGeo.dispose();
-      eqBars.forEach((b) => b.mat.dispose());
-      starGeo.dispose();
-      starMat.dispose();
+      lidGeo.dispose();
+      mouthCavityGeo.dispose();
+      upperLipGeo.dispose();
+      alabasterMat.dispose();
+      bronzeMat.dispose();
+      accentRingMat.dispose();
+      shadowMat.dispose();
+      shadowTex.dispose();
+      obsidianEyeMat.dispose();
+      mouthCavityMat.dispose();
+      lipMat.dispose();
+      envTarget.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === mount) {
         mount.removeChild(renderer.domElement);
@@ -572,7 +526,7 @@ export default function JarvisHeadCanvas({
 
   if (webglUnavailable) {
     return (
-      <SvgHologramFallback
+      <SvgBustFallback
         state={aiState}
         docked={docked}
         onUndock={onUndock}
@@ -597,14 +551,20 @@ export default function JarvisHeadCanvas({
       }
       role={docked ? "button" : undefined}
       tabIndex={docked ? 0 : undefined}
-      aria-label={docked ? "Return 3D Alter Ego to center stage" : undefined}
-      title={docked ? "Click to return Jarvis to center stage" : undefined}
+      aria-label={docked ? "Return to overview" : undefined}
+      title={docked ? "Return to overview" : undefined}
     >
       <div ref={containerRef} className="ae-head-canvas-mount" />
       {docked && (
         <div className="ae-dock-badge">
           <span className={`ae-status-dot ae-status-dot--${aiState}`} />
-          <span>{aiState === "speaking" ? "Speaking" : "Jarvis Bot"}</span>
+          <span>
+            {aiState === "speaking"
+              ? "Speaking"
+              : aiState === "listening"
+                ? "Listening"
+                : "Overview"}
+          </span>
         </div>
       )}
     </div>

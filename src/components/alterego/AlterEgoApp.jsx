@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
-import { FiCpu, FiSliders, FiX } from "react-icons/fi";
+import { motion as Motion } from "framer-motion";
+import { FiArrowUpRight, FiX } from "react-icons/fi";
 import JarvisHeadCanvas from "./JarvisHeadCanvas.jsx";
 import IPhoneChatWindow from "./IPhoneChatWindow.jsx";
 import DynamicStage from "./DynamicStage.jsx";
@@ -16,21 +17,21 @@ import "../../alterego.css";
 const CaseStudyLazy = lazy(() => import("../CaseStudy.jsx"));
 
 const NAV_ITEMS = [
-  { id: "hero", label: "Alter Ego" },
+  { id: "hero", label: "Overview" },
+  { id: "projects", label: "Work" },
   { id: "experience", label: "Experience" },
-  { id: "projects", label: "Projects" },
   { id: "resume", label: "Resume" },
   { id: "skills", label: "Skills" },
   { id: "contact", label: "Contact" },
 ];
 
 const QUICK_PROMPTS = [
-  "Current job at Blovo",
-  "Show AI projects",
-  "Open DualWield",
-  "ImmersEstate demo",
-  "View Resume",
-  "Contact",
+  "Blovo Animal Health",
+  "Selected AI work",
+  "DualWield",
+  "ImmersEstate",
+  "Resume",
+  "Get in touch",
 ];
 
 function nowTimeLabel() {
@@ -57,14 +58,13 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
       return "";
     }
   });
-  const [engineLabel, setEngineLabel] = useState("Local Hybrid RAG ($0)");
   const [messages, setMessages] = useState(() => [
     {
       id: "welcome",
       role: "assistant",
-      text: "Hey — I'm Rahman's 3D AI Alter Ego. Ask me by voice or text about my work at Blovo Animal Health, SUNY, Youro, or projects like DualWield, L-GRIP, and ImmersEstate — and I'll spawn cards or navigate live.",
+      text: "Hi, I'm Rahman. Ask me by voice or text about my work at Blovo Animal Health, SUNY, Youro, or projects like DualWield and ImmersEstate.",
       time: nowTimeLabel(),
-      suggestions: ["Current job at Blovo", "Show AI projects", "View Resume"],
+      suggestions: ["Blovo Animal Health", "Selected AI work", "Resume"],
     },
   ]);
 
@@ -133,7 +133,6 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
       setAiState("thinking");
 
       const result = await askAlterEgo(text, { geminiKey });
-      setEngineLabel(result.engine);
 
       const assistantMsg = {
         id: `a-${Date.now() + 1}`,
@@ -225,10 +224,10 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
 
   return (
     <div className="ae-root">
-      {/* Ambient Jarvis grid backdrop */}
-      <div className="ae-grid-bg" aria-hidden="true" />
+      {/* Subtle architectural gallery light falloff */}
+      <div className="ae-ambient-wash" aria-hidden="true" />
 
-      {/* Top HUD Bar */}
+      {/* Editorial Top Bar */}
       <header className="ae-topbar">
         <button
           type="button"
@@ -236,56 +235,55 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
           className="ae-brand"
         >
           <span className={`ae-status-dot ae-status-dot--${aiState}`} />
-          <span className="font-serif text-xl tracking-wide text-slate-50">
-            Rahman<span className="text-sky-300">.AI</span>
+          <span className="font-serif text-xl tracking-tight text-stone-900">
+            Rahman Hussain
           </span>
         </button>
 
-        <nav className="ae-nav" aria-label="Alter Ego sections">
-          {NAV_ITEMS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => handleUiAction({ view: item.id })}
-              className={`ae-nav-btn ${
-                activeView === item.id ? "ae-nav-btn--active" : ""
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+        <nav className="ae-nav" aria-label="Portfolio sections">
+          {NAV_ITEMS.map((item) => {
+            const isActive =
+              activeView === item.id ||
+              (activeView === "spotlight" && item.id === "projects");
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleUiAction({ view: item.id })}
+                className={`ae-nav-btn ${isActive ? "ae-nav-btn--active" : ""}`}
+              >
+                <span>{item.label}</span>
+                {isActive && (
+                  <Motion.span
+                    layoutId="aeNavLine"
+                    className="ae-nav-underline"
+                    transition={{ type: "spring", stiffness: 360, damping: 32 }}
+                  />
+                )}
+              </button>
+            );
+          })}
         </nav>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setSettingsOpen((v) => !v)}
-            className="ae-hud-pill"
-            title="Configure optional $0 BYOK Gemini Free Tier key"
-          >
-            <FiCpu size={13} className="text-sky-300" />
-            <span className="hidden sm:inline">
-              {geminiKey.trim() ? "BYOK Gemini" : "$0 Local RAG"}
-            </span>
-            <FiSliders size={12} />
-          </button>
-
-          <button
-            type="button"
-            onClick={onSwitchToClassic}
-            className="ae-btn-secondary"
-          >
-            Classic View
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onSwitchToClassic}
+          className="ae-btn-secondary"
+        >
+          Classic
+        </button>
       </header>
 
-      {/* Optional $0 BYOK Gemini Key Popover */}
+      {/* Optional session-only Gemini BYOK key popover (opened quietly from iPhone header) */}
       {settingsOpen && (
-        <div className="ae-settings-popover" role="dialog" aria-label="AI Engine Settings">
+        <div
+          className="ae-settings-popover"
+          role="dialog"
+          aria-label="Optional Gemini key"
+        >
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-semibold uppercase tracking-[0.18em] text-sky-300">
-              $0 AI Engine Config
+            <h3 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#8a6a3f]">
+              Optional Response Model
             </h3>
             <button
               type="button"
@@ -296,9 +294,9 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
               <FiX size={13} />
             </button>
           </div>
-          <p className="mt-2 text-xs leading-relaxed text-slate-300">
-            Runs 100% locally at <strong>$0</strong> via BM25 Hybrid RAG + Web Speech API.
-            Optionally paste your own free Google AI Studio key (session-only, never persisted to disk) to enhance phrasing with Gemini Flash:
+          <p className="mt-2 text-xs leading-relaxed text-stone-600">
+            Answers run locally by default. Optionally paste a personal Gemini API
+            key (kept in this browser session only) for natural-language phrasing:
           </p>
           <input
             type="password"
@@ -328,28 +326,53 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
         </div>
       )}
 
-      {/* Main Stage: Hero HUD + 3D Head + Dynamic Sub-Pages */}
+      {/* Main Stage */}
       <main className={`ae-main ${docked ? "ae-main--stage" : "ae-main--hero"}`}>
         {!docked && (
-          <div className="ae-hero-intro">
-            <span className="ae-hud-tag">
-              <span className={`ae-status-dot ae-status-dot--${aiState}`} />
-              Interactive 3D Alter Ego · Voice &amp; Text
-            </span>
-            <h1 className="mt-3 font-serif text-4xl leading-[1.05] text-slate-50 sm:text-5xl lg:text-6xl">
+          <Motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            className="ae-hero-intro"
+          >
+            <p className="ae-section-kicker">San Francisco · Software Engineer</p>
+            <h1 className="mt-3 font-serif text-4xl leading-[1.03] text-stone-900 sm:text-5xl lg:text-[3.5rem]">
               Abdul Rahman
               <br />
-              <span className="italic text-sky-300">Hussain Siddique</span>
+              <span className="italic text-[#8a6a3f]">Hussain Siddique</span>
             </h1>
-            <p className="mt-3 max-w-md text-sm leading-relaxed text-slate-300">
-              Full Stack &amp; AI Engineer in San Francisco. Speak or type in the
-              floating iPhone window — I&apos;ll answer with real-time lip-sync
-              and spawn interactive cards from my history.
+            <p className="mt-4 max-w-sm text-sm leading-relaxed text-stone-600">
+              Full stack and AI systems engineer. Ask by voice or text on the
+              right — explore my experience, browse 29 projects, or pull up my
+              resume.
             </p>
-          </div>
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5 xl:justify-start">
+              <button
+                type="button"
+                onClick={() => handleUiAction({ view: "projects" })}
+                className="ae-btn-primary inline-flex items-center gap-1.5"
+              >
+                Explore work <FiArrowUpRight size={13} />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleUiAction({ view: "experience" })}
+                className="ae-btn-secondary"
+              >
+                Experience
+              </button>
+              <button
+                type="button"
+                onClick={() => handleUiAction({ view: "resume" })}
+                className="ae-btn-secondary"
+              >
+                Resume
+              </button>
+            </div>
+          </Motion.div>
         )}
 
-        {/* 3D Jarvis Holographic Head (Hero Centerpiece -> Floating Helper Bot) */}
+        {/* Museum-Lit 3D Bust */}
         <JarvisHeadCanvas
           visemeController={visemeController}
           aiState={aiState}
@@ -357,17 +380,17 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
           onUndock={() => handleUiAction({ view: "hero" })}
         />
 
-        {/* Dynamic Stage for spawned cards & sub-pages */}
+        {/* Editorial Dynamic Stage */}
         <DynamicStage
           activeView={activeView}
           spotlight={spotlight}
           onNavigate={(view) => handleUiAction({ view })}
           onOpenCaseStudy={(proj) => setOpenCaseStudy(proj)}
-          onAskJarvis={handleSendMessage}
+          onAskPrompt={handleSendMessage}
         />
       </main>
 
-      {/* Floating Glassmorphic iPhone Conversation Window */}
+      {/* Frosted iPhone Conversation Sheet */}
       <IPhoneChatWindow
         messages={messages}
         aiState={aiState}
@@ -381,10 +404,9 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
         quickPrompts={QUICK_PROMPTS}
         collapsed={chatCollapsed}
         onToggleCollapse={() => setChatCollapsed((v) => !v)}
-        engineLabel={engineLabel}
+        onToggleSettings={() => setSettingsOpen((v) => !v)}
       />
 
-      {/* Existing CaseStudy modal reused seamlessly */}
       <Suspense fallback={null}>
         <CaseStudyLazy
           project={openCaseStudy}

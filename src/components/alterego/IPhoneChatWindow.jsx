@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from "react";
+import { motion as Motion, AnimatePresence } from "framer-motion";
 import {
+  FiArrowRight,
+  FiArrowUp,
+  FiMessageCircle,
   FiMic,
   FiMicOff,
-  FiSend,
+  FiMinimize2,
+  FiSliders,
   FiVolume2,
   FiVolumeX,
-  FiMinimize2,
-  FiMessageSquare,
-  FiZap,
 } from "react-icons/fi";
 
 export default function IPhoneChatWindow({
@@ -23,7 +25,7 @@ export default function IPhoneChatWindow({
   quickPrompts,
   collapsed,
   onToggleCollapse,
-  engineLabel,
+  onToggleSettings,
 }) {
   const [input, setInput] = useState("");
   const scrollRef = useRef(null);
@@ -43,38 +45,44 @@ export default function IPhoneChatWindow({
 
   if (collapsed) {
     return (
-      <button
+      <Motion.button
         type="button"
+        initial={{ opacity: 0, y: 12, scale: 0.96 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ type: "spring", stiffness: 320, damping: 28 }}
         onClick={onToggleCollapse}
         className="ae-iphone-pill"
-        aria-label="Open Alter Ego iPhone chat window"
+        aria-label="Open conversation sheet"
       >
         <span className={`ae-status-dot ae-status-dot--${aiState}`} />
-        <FiMessageSquare className="text-sky-300" size={15} />
-        <span>Ask Rahman AI</span>
+        <FiMessageCircle size={15} />
+        <span>Ask Rahman</span>
         <span className="ae-pill-count">{messages.length}</span>
-      </button>
+      </Motion.button>
     );
   }
 
   const islandLabel =
     aiState === "listening"
-      ? "Listening…"
+      ? "Listening"
       : aiState === "thinking"
-        ? "Retrieving…"
+        ? "Thinking"
         : aiState === "speaking"
           ? "Speaking"
-          : "Jarvis · $0 RAG";
+          : "Online";
 
   return (
-    <aside
+    <Motion.aside
+      initial={{ opacity: 0, y: 18, scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ type: "spring", stiffness: 280, damping: 28 }}
       className="ae-iphone-shell"
-      aria-label="Alter Ego iPhone conversation window"
+      aria-label="Conversation window"
     >
       <div className="ae-iphone-bezel">
-        {/* Top bar + Interactive Dynamic Island */}
+        {/* Top bar + Minimal Dynamic Island */}
         <div className="ae-iphone-top">
-          <span className="ae-iphone-time">ARHS · OS</span>
+          <span className="ae-iphone-time">9:41</span>
 
           <div
             className={`ae-dynamic-island ${
@@ -92,69 +100,83 @@ export default function IPhoneChatWindow({
             )}
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={onToggleMute}
               className="ae-icon-btn"
-              title={muted ? "Unmute Jarvis voice" : "Mute Jarvis voice"}
-              aria-label={muted ? "Unmute Jarvis voice" : "Mute Jarvis voice"}
+              title={muted ? "Unmute voice" : "Mute voice"}
+              aria-label={muted ? "Unmute voice" : "Mute voice"}
             >
-              {muted ? <FiVolumeX size={13} /> : <FiVolume2 size={13} />}
+              {muted ? <FiVolumeX size={12} /> : <FiVolume2 size={12} />}
+            </button>
+            <button
+              type="button"
+              onClick={onToggleSettings}
+              className="ae-icon-btn"
+              title="Model settings"
+              aria-label="Model settings"
+            >
+              <FiSliders size={12} />
             </button>
             <button
               type="button"
               onClick={onToggleCollapse}
               className="ae-icon-btn"
-              title="Minimize iPhone chat"
-              aria-label="Minimize iPhone chat"
+              title="Minimize window"
+              aria-label="Minimize window"
             >
-              <FiMinimize2 size={13} />
+              <FiMinimize2 size={12} />
             </button>
           </div>
         </div>
 
         {/* Scrollable chat thread */}
         <div ref={scrollRef} className="ae-iphone-messages">
-          {messages.map((msg) => (
-            <div
-              key={msg.id}
-              className={`ae-msg-row ${
-                msg.role === "user" ? "ae-msg-row--user" : "ae-msg-row--assistant"
-              }`}
-            >
-              <div
-                className={`ae-msg-bubble ${
-                  msg.role === "user"
-                    ? "ae-msg-bubble--user"
-                    : "ae-msg-bubble--assistant"
+          <AnimatePresence initial={false}>
+            {messages.map((msg) => (
+              <Motion.div
+                key={msg.id}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                className={`ae-msg-row ${
+                  msg.role === "user" ? "ae-msg-row--user" : "ae-msg-row--assistant"
                 }`}
               >
-                {msg.toolCall && (
-                  <div className="ae-tool-chip">
-                    <FiZap size={10} />
-                    <span>{msg.toolCall.label}</span>
-                  </div>
-                )}
-                <p>{msg.text}</p>
-                {msg.suggestions?.length > 0 && (
-                  <div className="ae-inline-chips">
-                    {msg.suggestions.map((s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        onClick={() => submitText(s)}
-                        className="ae-inline-chip"
-                      >
-                        {s}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-              <span className="ae-msg-time">{msg.time}</span>
-            </div>
-          ))}
+                <div
+                  className={`ae-msg-bubble ${
+                    msg.role === "user"
+                      ? "ae-msg-bubble--user"
+                      : "ae-msg-bubble--assistant"
+                  }`}
+                >
+                  {msg.toolCall && (
+                    <div className="ae-context-pill">
+                      <FiArrowRight size={10} />
+                      <span>{msg.toolCall.label}</span>
+                    </div>
+                  )}
+                  <p>{msg.text}</p>
+                  {msg.suggestions?.length > 0 && (
+                    <div className="ae-inline-chips">
+                      {msg.suggestions.map((s) => (
+                        <button
+                          key={s}
+                          type="button"
+                          onClick={() => submitText(s)}
+                          className="ae-inline-chip"
+                        >
+                          {s}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <span className="ae-msg-time">{msg.time}</span>
+              </Motion.div>
+            ))}
+          </AnimatePresence>
 
           {interimTranscript && (
             <div className="ae-msg-row ae-msg-row--user">
@@ -176,7 +198,7 @@ export default function IPhoneChatWindow({
         </div>
 
         {/* Quick starter prompts */}
-        <div className="ae-quick-prompts" aria-label="Quick prompts">
+        <div className="ae-quick-prompts" aria-label="Suggested topics">
           {quickPrompts.map((prompt) => (
             <button
               key={prompt}
@@ -206,21 +228,21 @@ export default function IPhoneChatWindow({
               sttSupported
                 ? isListening
                   ? "Stop voice input"
-                  : "Speak via Web Speech API ($0)"
-                : "Voice input not supported in this browser — use text input"
+                  : "Speak"
+                : "Voice input unavailable in this browser"
             }
             aria-label={isListening ? "Stop voice input" : "Start voice input"}
           >
-            {isListening ? <FiMicOff size={15} /> : <FiMic size={15} />}
+            {isListening ? <FiMicOff size={14} /> : <FiMic size={14} />}
           </button>
 
           <input
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask Jarvis anything…"
+            placeholder="Message…"
             className="ae-chat-input"
-            aria-label="Message Rahman AI Alter Ego"
+            aria-label="Message Rahman"
           />
 
           <button
@@ -229,15 +251,14 @@ export default function IPhoneChatWindow({
             className="ae-send-btn"
             aria-label="Send message"
           >
-            <FiSend size={14} />
+            <FiArrowUp size={14} />
           </button>
         </form>
 
         <div className="ae-iphone-footer">
-          <span className="ae-engine-label">{engineLabel}</span>
           <span className="ae-home-indicator" aria-hidden="true" />
         </div>
       </div>
-    </aside>
+    </Motion.aside>
   );
 }
