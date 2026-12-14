@@ -585,14 +585,14 @@ html.snap-enabled section {
    Experience — pinned horizontal track
 
    The runway is the scroll budget; the pin is what the viewer
-   actually sees. Kept deliberately short (240vh, so ~1.4 screens
-   of travel) because the main usability complaint about pinned
-   sections is being held too long.
+   actually sees. Kept deliberately short (280vh, so ~1.8 screens
+   of travel across 4 cards) because the main usability complaint
+   about pinned sections is being held too long.
    ============================================================ */
 
 .exp-runway {
   position: relative;
-  height: 240vh;
+  height: 280vh;
 }
 
 .exp-pin {

@@ -572,12 +572,13 @@ function About() {
     <div className="space-y-12">
       <p className="display text-xl sm:text-2xl leading-snug text-[var(--ink)]">
         Software engineer with an MS in Computer Science and Engineering from
-        UB SUNY. Most recently a research aide at the SUNY Research Foundation,
-        designing a two-tier log anomaly detector on small language models —
-        work I am continuing independently as L-GRIP. Before that, shipped a
-        urology telehealth platform at Youro, including an LLM + RAG
-        diagnosis-assist tool, and owned the order and payments system at
-        Goodz, a 340-vendor marketplace, on Node.js and PostgreSQL.
+        UB SUNY. Currently a Full Stack Engineer at Blovo Animal Health, owning
+        launch stability across React Native, FastAPI, and Supabase. Previously a
+        research aide at the SUNY Research Foundation designing a two-tier log
+        anomaly detector on small language models — work continued as L-GRIP —
+        shipped a urology telehealth platform with an LLM + RAG diagnosis-assist
+        tool at Youro, and owned the order and payments system at Goodz, a
+        340-vendor marketplace.
       </p>
 
       <div>
@@ -590,15 +591,19 @@ function About() {
             "FastAPI",
             "Spring Boot",
             "PostgreSQL",
+            "Supabase",
             "Redis",
             "Kafka",
             "Docker",
             "React / React Native",
+            "Expo",
             "TypeScript",
             "LangChain / RAG",
             "FAISS",
             "AWS",
             "Neo4j",
+            "Sentry",
+            "pytest",
           ].map((s) => (
             <span key={s}>{s}</span>
           ))}
