@@ -17,6 +17,7 @@ const ExperienceSectionLazy = lazy(
 );
 import projects from "./data/projects.js";
 import resumePdf from "./data/Resume.pdf";
+import AlterEgoApp from "./components/alterego/AlterEgoApp.jsx";
 
 const SECTIONS = [
   { id: "home", label: "Home", num: "01" },
@@ -28,6 +29,16 @@ const SECTIONS = [
 ];
 
 function App() {
+  const [classicMode, setClassicMode] = useState(false);
+
+  if (!classicMode) {
+    return <AlterEgoApp onSwitchToClassic={() => setClassicMode(true)} />;
+  }
+
+  return <ClassicApp onSwitchToAlterEgo={() => setClassicMode(false)} />;
+}
+
+function ClassicApp({ onSwitchToAlterEgo }) {
   const sections = useMemo(() => SECTIONS, []);
 
   const [activeSection, setActiveSection] = useState("home");
@@ -350,6 +361,14 @@ function App() {
           </div>
         </div>
       )}
+
+      <button
+        type="button"
+        onClick={onSwitchToAlterEgo}
+        className="fixed left-5 bottom-5 z-40 veil px-4 py-2 text-[11px] tracking-[0.18em] uppercase text-[var(--ink)] hover:border-[var(--accent)]"
+      >
+        3D Alter Ego
+      </button>
 
       <Suspense fallback={null}>
         <CaseStudyLazy

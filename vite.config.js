@@ -23,6 +23,7 @@ export default defineConfig({
           // that lazy chunk instead.
           "react-vendor": ["react", "react-dom"],
           "ui-vendor": ["react-icons"],
+          "three-vendor": ["three"],
         },
       },
     },
