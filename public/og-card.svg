@@ -25,7 +25,14 @@
       <stop offset="100%" stop-color="#0a1018" stop-opacity="0" />
     </radialGradient>
 
-    <linearGradient id="horizonRule" x1="0" y1="0" x2="1" y2="0">
+    <linearGradient
+      id="horizonRule"
+      gradientUnits="userSpaceOnUse"
+      x1="650"
+      y1="408"
+      x2="1150"
+      y2="408"
+    >
       <stop offset="0%" stop-color="#e2b878" stop-opacity="0" />
       <stop offset="30%" stop-color="#e2b878" stop-opacity="0.42" />
       <stop offset="72%" stop-color="#f2d39f" stop-opacity="0.75" />
@@ -37,7 +44,14 @@
       <stop offset="100%" stop-color="#0a1018" stop-opacity="0" />
     </linearGradient>
 
-    <linearGradient id="champagne" x1="0" y1="0" x2="1" y2="1">
+    <linearGradient
+      id="champagne"
+      gradientUnits="userSpaceOnUse"
+      x1="12"
+      y1="16"
+      x2="52"
+      y2="48"
+    >
       <stop offset="0%" stop-color="#f2d39f" />
       <stop offset="100%" stop-color="#e2b878" />
     </linearGradient>
@@ -129,18 +143,19 @@
       stroke-opacity="0.38"
       stroke-width="1.25"
     />
-    <g transform="scale(0.875)" fill="none" stroke="url(#champagne)" stroke-width="4" stroke-linecap="butt">
-      <path d="M 14 48 V 16" />
-      <path d="M 14 18 H 21 A 6.5 6.5 0 0 1 21 31 H 14" stroke-linejoin="miter" />
-      <path d="M 36.5 16 V 48" />
-      <path d="M 50 16 V 48" />
-      <path d="M 36.5 31 H 50" />
+    <g transform="scale(0.875)">
+      <g fill="none" stroke="url(#champagne)" stroke-width="4" stroke-linecap="butt">
+        <path d="M 14 48 V 16" />
+        <path d="M 14 18 H 21 A 6.5 6.5 0 0 1 21 31 H 14" stroke-linejoin="miter" />
+        <path d="M 36.5 16 V 48" />
+        <path d="M 50 16 V 48" />
+        <path d="M 36.5 31 H 50" />
+      </g>
+      <polygon
+        points="19.2,31.5 23.5,31.5 30,48 25.6,48"
+        fill="url(#champagne)"
+      />
     </g>
-    <polygon
-      transform="scale(0.875)"
-      points="19.2,31.5 23.5,31.5 30,48 25.6,48"
-      fill="url(#champagne)"
-    />
   </g>
 
   <!-- Main editorial title lockup -->
