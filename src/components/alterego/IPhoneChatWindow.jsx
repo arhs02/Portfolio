@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { motion as Motion, AnimatePresence } from "framer-motion";
 import {
   FiArrowRight,
   FiArrowUp,
+  FiCpu,
   FiMessageCircle,
   FiMic,
   FiMicOff,
@@ -28,6 +29,8 @@ export default function IPhoneChatWindow({
   collapsed,
   onToggleCollapse,
   onToggleSettings,
+  brainOpen = false,
+  onToggleBrain,
 }) {
   const [input, setInput] = useState("");
   const scrollRef = useRef(null);
@@ -127,6 +130,16 @@ export default function IPhoneChatWindow({
               aria-label={muted ? "Unmute voice" : "Mute voice"}
             >
               {muted ? <FiVolumeX size={12} /> : <FiVolume2 size={12} />}
+            </button>
+            <button
+              type="button"
+              onClick={() => onToggleBrain?.()}
+              className={`ae-icon-btn ${brainOpen ? "ae-icon-btn--active" : ""}`}
+              title="Inspect RAG & tool-call trace"
+              aria-label="Inspect AI brain"
+              aria-pressed={Boolean(brainOpen)}
+            >
+              <FiCpu size={12} />
             </button>
             <button
               type="button"

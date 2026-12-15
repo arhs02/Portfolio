@@ -14,6 +14,7 @@ import JarvisHeadCanvas from "./JarvisHeadCanvas.jsx";
 import IPhoneChatWindow from "./IPhoneChatWindow.jsx";
 import DynamicStage from "./DynamicStage.jsx";
 import SpeechCalloutCloud from "./SpeechCalloutCloud.jsx";
+import BrainInspectorDrawer from "./BrainInspectorDrawer.jsx";
 import AsciiLakesideScene from "../AsciiLakesideScene.jsx";
 import { askAlterEgo, narrateCheckpoint } from "../../ai/alterEgoAgent.js";
 import { VisemeController } from "../../ai/visemeDriver.js";
@@ -79,6 +80,8 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
   const [handsFree, setHandsFree] = useState(false);
   const [interimTranscript, setInterimTranscript] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [brainOpen, setBrainOpen] = useState(false);
+  const [latestTrace, setLatestTrace] = useState(null);
   const [liveGuideEnabled, setLiveGuideEnabled] = useState(true);
   const [guidedTourActive, setGuidedTourActive] = useState(false);
   const [guidedTourPaused, setGuidedTourPaused] = useState(false);
@@ -156,6 +159,17 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
   useEffect(() => {
     geminiKeyRef.current = geminiKey;
   }, [geminiKey]);
+
+  useEffect(() => {
+    if (!brainOpen) return;
+    const handleEsc = (e) => {
+      if (e.key === "Escape" && !openCaseStudy) {
+        setBrainOpen(false);
+      }
+    };
+    document.addEventListener("keydown", handleEsc);
+    return () => document.removeEventListener("keydown", handleEsc);
+  }, [brainOpen, openCaseStudy]);
 
   const clearTimers = useCallback(() => {
     if (calloutTimerRef.current) {
@@ -301,6 +315,9 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
           geminiKey: geminiKeyRef.current,
           viewportContext: snapshot,
         });
+        if (narrated?.trace) {
+          setLatestTrace(narrated.trace);
+        }
         if (!narrated?.reply) return;
 
         setHighlightedCheckpointId(cp.id);
@@ -563,11 +580,34 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
       setMessages((prev) => [...prev, userMsg]);
       setAiState("thinking");
 
+      if (calloutTimerRef.current) {
+        clearTimeout(calloutTimerRef.current);
+        calloutTimerRef.current = null;
+      }
+
       const viewportContext = tourDirectorRef.current?.getSnapshot() || {};
       const result = await askAlterEgo(text, {
         geminiKey: geminiKeyRef.current,
         viewportContext,
+        onToken: (partial) => {
+          if (!partial) return;
+          if (calloutTimerRef.current) {
+            clearTimeout(calloutTimerRef.current);
+            calloutTimerRef.current = null;
+          }
+          setCallout({
+            visible: true,
+            text: partial,
+            eyebrow: activeCheckpointTitle || "Rahman",
+            actionLabel: "",
+            actionTarget: null,
+          });
+        },
       });
+
+      if (result?.trace) {
+        setLatestTrace(result.trace);
+      }
 
       if (result.uiAction?.startTour) {
         setMessages((prev) => [
@@ -995,6 +1035,14 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
         collapsed={chatCollapsed}
         onToggleCollapse={() => setChatCollapsed((v) => !v)}
         onToggleSettings={() => setSettingsOpen((v) => !v)}
+        brainOpen={brainOpen}
+        onToggleBrain={() => setBrainOpen((v) => !v)}
+      />
+
+      <BrainInspectorDrawer
+        open={brainOpen}
+        trace={latestTrace}
+        onClose={() => setBrainOpen(false)}
       />
 
       <Suspense fallback={null}>
