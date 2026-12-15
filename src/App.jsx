@@ -17,6 +17,7 @@ const ExperienceSectionLazy = lazy(
 );
 import projects from "./data/projects.js";
 import resumePdf from "./data/Resume.pdf";
+import AlterEgoApp from "./components/alterego/AlterEgoApp.jsx";
 
 const SECTIONS = [
   { id: "home", label: "Home", num: "01" },
@@ -28,6 +29,16 @@ const SECTIONS = [
 ];
 
 function App() {
+  const [classicMode, setClassicMode] = useState(false);
+
+  if (!classicMode) {
+    return <AlterEgoApp onSwitchToClassic={() => setClassicMode(true)} />;
+  }
+
+  return <ClassicApp onSwitchToAlterEgo={() => setClassicMode(false)} />;
+}
+
+function ClassicApp({ onSwitchToAlterEgo }) {
   const sections = useMemo(() => SECTIONS, []);
 
   const [activeSection, setActiveSection] = useState("home");
@@ -351,6 +362,14 @@ function App() {
         </div>
       )}
 
+      <button
+        type="button"
+        onClick={onSwitchToAlterEgo}
+        className="fixed left-5 bottom-5 z-40 veil px-4 py-2 text-[11px] tracking-[0.18em] uppercase text-[var(--ink)] hover:border-[var(--accent)]"
+      >
+        Studio View
+      </button>
+
       <Suspense fallback={null}>
         <CaseStudyLazy
           project={openCaseStudy}
@@ -572,12 +591,13 @@ function About() {
     <div className="space-y-12">
       <p className="display text-xl sm:text-2xl leading-snug text-[var(--ink)]">
         Software engineer with an MS in Computer Science and Engineering from
-        UB SUNY. Most recently a research aide at the SUNY Research Foundation,
-        designing a two-tier log anomaly detector on small language models —
-        work I am continuing independently as L-GRIP. Before that, shipped a
-        urology telehealth platform at Youro, including an LLM + RAG
-        diagnosis-assist tool, and owned the order and payments system at
-        Goodz, a 340-vendor marketplace, on Node.js and PostgreSQL.
+        UB SUNY. Currently a Full Stack Engineer at Blovo Animal Health, owning
+        launch stability across React Native, FastAPI, and Supabase. Previously a
+        research aide at the SUNY Research Foundation designing a two-tier log
+        anomaly detector on small language models — work continued as L-GRIP —
+        shipped a urology telehealth platform with an LLM + RAG diagnosis-assist
+        tool at Youro, and owned the order and payments system at Goodz, a
+        340-vendor marketplace.
       </p>
 
       <div>
@@ -590,15 +610,19 @@ function About() {
             "FastAPI",
             "Spring Boot",
             "PostgreSQL",
+            "Supabase",
             "Redis",
             "Kafka",
             "Docker",
             "React / React Native",
+            "Expo",
             "TypeScript",
             "LangChain / RAG",
             "FAISS",
             "AWS",
             "Neo4j",
+            "Sentry",
+            "pytest",
           ].map((s) => (
             <span key={s}>{s}</span>
           ))}

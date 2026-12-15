@@ -12,6 +12,56 @@
 */
 const experience = [
   {
+    id: "blovo",
+    company: "Blovo Animal Health",
+    role: "Full Stack Engineer",
+    location: "San Francisco, CA",
+    stack: [
+      "React Native",
+      "Expo",
+      "TypeScript",
+      "FastAPI",
+      "Supabase",
+      "Sentry",
+      "Jest",
+    ],
+    headline: [
+      { value: "18", label: "pre-launch issues surfaced" },
+      { value: "2", label: "security gaps closed" },
+      { value: "14", label: "unit tests on core health logic" },
+    ],
+    blurb:
+      "Owned app stability for a pet health startup's launch across its React Native mobile app, FastAPI backend, and Supabase — from pre-launch security auditing through readable crash reporting and core health-logic tests.",
+    stints: [
+      {
+        role: "Full Stack Engineer",
+        period: "Nov 2026 – Present",
+        start: "2026-11",
+        end: null,
+        current: true,
+        sections: [
+          {
+            title: "At a glance",
+            bullets: [
+              "Owned app stability for a pet health startup's launch across its **React Native** app, **FastAPI** backend, and **Supabase**.",
+              "Ran a systematic pre-launch audit that surfaced **18 issues**, including **2 security gaps** and a password-reset flow broken for every user.",
+              "Stopped the vet report from claiming a *\"usual pattern\"* that did not exist yet by aligning how **3 screens** count pet health records.",
+              "Set up **readable crash reporting** with uploaded source maps and **14 unit tests** on the core health logic, so bugs surface before users report them.",
+            ],
+          },
+          {
+            title: "Launch audit & reliability",
+            bullets: [
+              "**Pre-launch audit:** walked every auth, onboarding, and record-logging path before release, catching 2 security gaps and fixing a password-reset flow that failed for every user.",
+              "**Consistent clinical counts:** reconciled diverging record-counting rules across 3 screens so baseline and vet summary reports never fabricate a longitudinal pattern when data is sparse.",
+              "**Observability & regression safety:** wired Sentry crash reporting with production source maps for readable stack traces and added 14 Jest unit tests around core health and baseline calculations.",
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: "suny",
     company: "SUNY Research Foundation",
     role: "Research Aide",

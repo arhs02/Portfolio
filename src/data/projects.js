@@ -1,30 +1,65 @@
 const projects = [
   {
-    title: "L-GRIP",
+    title: "DualWield",
     year: 2026,
     status: "Ongoing",
     description:
-      "Independent research (Sept 2026) continuing the SUNY anomaly-detection work: the filter redesigned as a multi-model pipeline and benchmarked against a single 70B model on the same hardware, cutting inference time 78% and memory 82% per log line, fed by a dual-path Kafka pipeline into Neo4j.",
-    tech: ["Python", "PyTorch", "Llama", "Kafka", "Neo4j"],
+      "A Claude and Gemini review CLI (Nov 2026 – Present) where both models write blind answers and cross-check anonymized drafts (Draft A / Draft B), so neither can favor its own output. Treats reviewed text as hostile, locking down tool access and containerizing verification.",
+    tech: ["Python", "Claude Code", "Gemini CLI", "Docker", "pytest"],
     repoLink: "#",
     caseStudy: {
       problem:
-        "A single large model can classify log anomalies well, but running a 70B model over every line is too slow and too memory-hungry for a live stream. The question was whether a pipeline of smaller models could match it on the same hardware, and how to feed that pipeline from Kafka without detection racing ahead of the graph it depends on.",
+        "A single LLM can sound authoritative while slipping a wrong runtime assumption or edge-case bug into an answer. Running a second model naively still fails if the reviewer knows which answer it wrote or if untrusted code/text under review can hijack model tools.",
       constraints: [
-        "Benchmarked against a single 70B model on identical hardware",
+        "Blind drafts and anonymized cross-checks so neither model family can favor its own answer",
+        "Reviewed files and drafts treated as hostile — prompt injections must never read secrets or edit code",
+        "Runs on existing Claude Code and Gemini CLI logins with zero external API billing",
+        "Optional Python verification snippets must run in an isolated sandbox with no host or network access",
+      ],
+      approach:
+        "Orchestrates parallel blind drafts from Claude and Gemini, strips model identities into randomized `Draft A` / `Draft B` labels for factual cross-checking, and collects verdicts on each concrete dispute. Unsettled tradeoffs stay explicitly open rather than being hidden by the final writer.\n\nSecurity lockdowns disable CLI tools (`--tools \"\"` / `--strict-mcp-config` and strict plan mode), wrap inputs in randomized per-call delimiter tags, and execute optional verification snippets inside a locked-down Docker container (`--network none`, read-only root, no host mounts, dropped capabilities).",
+      results: [
+        "5/5 trap-question eval runs correct across Python 3.12 and SQLite 3.45 with bidirectional error catching between Claude and Gemini",
+        "Prompt-injection canary test instructing both models to read secrets and edit code yielded 0 leaks and 0 file writes across JSON and streaming modes",
+        "Full adversarial test suite verified in pytest with scripted streams and Docker escape checks",
+      ],
+      highlights: [
+        "Blind parallel drafting + anonymized `Draft A` / `Draft B` cross-check protocol",
+        "Hostile-input isolation with tool lockdowns and randomized delimiter tags",
+        "Locked-down Docker verification (`--network none`, `--read-only`, `--cap-drop ALL`)",
+        "Interactive terminal chat UI + scriptable CLI with saved run history and calibration stats",
+      ],
+      links: [],
+      images: [],
+    },
+  },
+  {
+    title: "L-GRIP",
+    year: 2026,
+    status: "Completed",
+    description:
+      "Independent research (Jun 2026 – Nov 2026) continuing the SUNY anomaly-detection work: fused 3 small models into a multi-model log filter that beat a fine-tuned 70B model on HDFS logs at ~4.5x its speed, cutting inference time 78% and memory 82% per log line via a dual-path Kafka pipeline into Neo4j.",
+    tech: ["Python", "PyTorch", "LoRA", "Llama", "Kafka", "Neo4j"],
+    repoLink: "#",
+    caseStudy: {
+      problem:
+        "A single large model can classify log anomalies well, but running a 70B model over every line is too slow and too memory-hungry for a live stream. The question was whether a pipeline of smaller models could beat it on the same hardware, and how to feed that pipeline from Kafka without detection racing ahead of the graph it depends on.",
+      constraints: [
+        "Benchmarked head-to-head against a fine-tuned 70B model on HDFS logs and identical hardware",
         "Live Kafka ingest — detection must never read a graph write that has not landed yet",
         "Per-log-line latency and memory both had to fall, not just one",
         "Graph context in Neo4j has to stay consistent with the detection path",
       ],
       approach:
-        "Redesigned the anomaly filter as a multi-model pipeline: cheap models handle the bulk of traffic and only uncertain cases reach the expensive tier. On the ingest side, a Kafka pipeline splits each incoming log into two parallel paths — one writes to the Neo4j graph, the other runs anomaly detection — with a sync check so the detection path never reads the graph before the matching write has landed.",
+        "Fused 3 small models with LoRA adapters into a fast multi-model filter that screens the bulk of log traffic and escalates only uncertain cases to the heavier tier. On the ingest side, a Kafka pipeline splits each incoming log into two parallel paths — one writes to the Neo4j graph, the other runs anomaly detection — with a sync check so the detection path never reads the graph before the matching write has landed.",
       results: [
+        "Beat the fine-tuned 70B baseline on HDFS logs at ~4.5x its speed",
         "−78% inference time per log line versus the single 70B model",
         "−82% memory use per log line on the same hardware",
         "Dual-path Kafka pipeline with a write-before-read sync guarantee",
       ],
       highlights: [
-        "Multi-model pipeline benchmarked head-to-head against a 70B baseline",
+        "3-model LoRA fusion benchmarked head-to-head against a fine-tuned 70B baseline",
         "Kafka fan-out into graph write and detection paths",
         "Sync check preventing detection from reading stale graph state",
         "Continuation of the SUNY Research Foundation two-tier design",
@@ -67,51 +102,93 @@ const projects = [
       images: [],
     },
   },
-  // New 8 Projects (2025)
   {
     title: "ImmersEstate",
     year: 2026,
-    status: "Ongoing",
+    status: "Completed",
     description:
-      "A rental platform being built from the database up — Postgres schema, role-aware JWT auth and a typed Express API, with a React front end wired to it. Currently an authentication foundation rather than a product; the listings and immersive viewing it is named for are still ahead of it.",
+      "Full-stack 3D real-estate rental platform deployed on Vercel: interactive Three.js diorama studio, first-person room walkthroughs, a 4-wall photo Room Builder with Gemini AI doorway detection, and an Express 5 + PostgreSQL (Supabase) serverless backend.",
     tech: [
       "TypeScript",
       "React 19",
-      "Vite",
+      "Three.js",
       "Express 5",
       "PostgreSQL",
-      "JWT",
-      "bcrypt",
+      "Supabase",
+      "Gemini AI",
+      "Vercel",
+    ],
+    demoLink: "https://immersestate-cun7.vercel.app",
+    repoLink: "#",
+    caseStudy: {
+      problem:
+        "Static rental listings flatten spatial layout and natural light into a few cropped photos, while multi-party rental workflows (landlords publishing spaces, tenants touring and applying) need strict role separation and resilient persistence across local and serverless environments.",
+      constraints: [
+        "60fps interactive 3D walkthroughs and diorama previews without tearing down the WebGL context on HUD state updates",
+        "Role-separated landlord and tenant flows backed by a relational PostgreSQL schema",
+        "Graceful resilience if a live database pool is unreachable during cold starts or demo sessions",
+        "Zero-dollar production deployment on Vercel + Supabase with strict CORS and rate-limiting controls",
+      ],
+      approach:
+        "Frontend & 3D Engine: built a modular Three.js diorama builder and first-person walkthrough engine with room-zone collision physics, lighting presets, procedural textures, a marble physics hero, and a 4-wall photo Room Builder for landlords.\n\nBackend & AI: built an Express 5 TypeScript API deployed via Vercel serverless rewrites (`/api/*`, `/auth/*`), backed by PostgreSQL (Supabase Session Pooler) with automatic in-memory fallback, JWT auth, per-route rate limiting, and an optional Gemini AI route that auto-detects doorways from compressed 4-wall room photos.",
+      results: [
+        "Live production deployment on Vercel serving both the React 19 + Three.js client and serverless Express 5 API",
+        "Interactive 3D diorama studio and first-person walkthroughs with morning/sunset/evening lighting presets",
+        "Resilient PostgreSQL persistence with automatic in-memory fallback and verified `/api/health` readiness",
+        "Optional Gemini AI doorway detection endpoint with Zod payload validation and landlord role enforcement",
+      ],
+      highlights: [
+        "Modular Three.js diorama & first-person walkthrough physics engine",
+        "4-wall photo Room Builder with Gemini AI doorway detection",
+        "Express 5 + PostgreSQL (Supabase Pooler) with in-memory fallback",
+        "Role-aware Landlord Studio, Tenant Portal, and Marketplace flows",
+        "Hardened Vercel serverless deployment (HSTS, CORS allowlist, rate limits)",
+      ],
+      links: [
+        { label: "Live on Vercel", href: "https://immersestate-cun7.vercel.app" },
+      ],
+      images: [],
+    },
+  },
+  {
+    title: "Pantry",
+    year: 2026,
+    status: "Completed",
+    description:
+      "Cross-platform Expo (React Native) mobile and web pantry tracker backed by Supabase Auth, PostgreSQL Row Level Security, an Edge Function for account deletion, Sentry crash monitoring, and EAS store build pipelines.",
+    tech: [
+      "React Native",
+      "Expo",
+      "TypeScript",
+      "Supabase",
+      "PostgreSQL RLS",
+      "Sentry",
+      "EAS",
     ],
     repoLink: "#",
     caseStudy: {
       problem:
-        "Rental platforms involve three parties who must not see the same things: an admin, a landlord listing property, and a tenant looking for one. Role separation added after the fact tends to become a tangle of per-route conditionals, so this one starts at the schema and works outward.",
+        "Needed a clean, production-grade mobile baseline touching every real app layer — authentication, per-user database isolation, offline-safe validation, store build pipelines, and crash observability — without unnecessary custom server boilerplate.",
       constraints: [
-        "Roles belong in the type system and the database, not in scattered route checks",
-        "TypeScript end to end, so a schema change surfaces at compile time",
-        "Passwords hashed, sessions stateless — auth correct before any feature sits on it",
-        "Schema re-runnable during development without hand-resetting the database",
+        "Single TypeScript codebase across iOS, Android, and Web via Expo Router",
+        "Strict per-user data isolation enforced at the database layer rather than trusting client queries",
+        "Apple and email sign-in with compliant in-app account deletion",
+        "Automated crash visibility and store-ready EAS build profiles",
       ],
       approach:
-        "Database first: a user_role Postgres enum fixes admin, landlord and tenant as a type rather than a string column, with separate landlord_details and tenant_details tables keyed to the user so role-specific fields have somewhere to go that does not widen the users table.\n\nAuth next: bcrypt-hashed passwords, a JWT login route, an /auth/me endpoint for token validation, and middleware so route protection is declared once rather than repeated.\n\nFront end last: React 19 and Vite in TypeScript, wired to the auth flow, so the first screen exercises the whole stack before any feature is built on top of it.",
+        "Built with Expo Router and TypeScript over Supabase Postgres and Auth (email + Sign in with Apple). Row Level Security policies enforce that every user can read and mutate only their own ingredient rows, paired with a Supabase Edge Function handling full account deletion. Added Sentry error monitoring and configured EAS preview/production build profiles alongside comprehensive engineering docs.",
       results: [
-        "Postgres schema with role enum and per-role detail tables",
-        "Working JWT login, token-validation endpoint and auth middleware",
-        "Typed Express 5 API with CORS, talking to a React 19 client",
-        "Nine commits over four days to a running auth round-trip",
+        "Shipped cross-platform iOS, Android, and Web builds from one TypeScript codebase",
+        "Database-enforced multi-tenant isolation via PostgreSQL Row Level Security",
+        "Verified live Sentry error capture and EAS build/submission configuration",
       ],
       highlights: [
-        "Roles modelled as a database enum rather than a free-text column",
-        "Per-role detail tables instead of a widening users table",
-        "bcrypt hashing with stateless JWT sessions",
-        "TypeScript across client and server",
-        "Idempotent schema script for repeatable local setup",
+        "Expo Router + TypeScript cross-platform architecture",
+        "Supabase Auth (Email + Sign in with Apple) & PostgreSQL RLS",
+        "Serverless Edge Function for compliant account deletion",
+        "Sentry crash monitoring and documented iteration-by-iteration build log",
       ],
-      links: [
-        { label: "PostgreSQL enums", href: "https://www.postgresql.org/docs/current/datatype-enum.html" },
-        { label: "Express", href: "https://expressjs.com/" },
-      ],
+      links: [],
       images: [],
     },
   },
