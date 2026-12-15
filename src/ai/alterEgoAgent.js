@@ -469,15 +469,44 @@ async function tryGeminiByok(message, localResult, viewportContext, geminiKey) {
   return text || null;
 }
 
+function buildRetrievedDocs(query, topK = 4) {
+  const hits = searchKnowledge(query, topK);
+  const retrievedDocs = hits.map((h) => ({
+    id: h.doc.id,
+    kind: h.doc.kind,
+    title: h.doc.title,
+    score: Number(h.score.toFixed(2)),
+    preview: h.doc.text.slice(0, 140),
+  }));
+  return { hits, retrievedDocs };
+}
+
+function buildTrace({
+  engine,
+  startedAt,
+  activeCheckpoint,
+  retrievedDocs,
+  toolCall,
+}) {
+  return {
+    route: engine === "Local" ? "Local BM25" : engine,
+    latencyMs: Math.round(performance.now() - startedAt),
+    activeCheckpoint: activeCheckpoint || null,
+    retrievedDocs,
+    toolCall: toolCall || null,
+  };
+}
+
 export async function askAlterEgo(message, options = {}) {
-  const { geminiKey, viewportContext } = options;
+  const startedAt = performance.now();
+  const { geminiKey, viewportContext, onToken } = options;
   const local = detectIntentAndAction(message, viewportContext);
   let reply = local.reply;
   let uiAction = local.uiAction;
   let toolCall = local.toolCall;
   let engine = "Local";
 
-  const hits = searchKnowledge(message, 4);
+  const { hits, retrievedDocs } = buildRetrievedDocs(message, 4);
   const corpusContext = hits
     .map((h) => `[${h.doc.title}]: ${h.doc.text.slice(0, 550)}`)
     .join("\n");
@@ -488,6 +517,8 @@ export async function askAlterEgo(message, options = {}) {
     message,
     viewportContext,
     corpusContext,
+    stream: Boolean(onToken),
+    onToken,
   });
 
   if (serverRes?.reply) {
@@ -520,24 +551,40 @@ export async function askAlterEgo(message, options = {}) {
     uiAction,
     suggestions: local.suggestions,
     engine,
+    trace: buildTrace({
+      engine,
+      startedAt,
+      activeCheckpoint: viewportContext?.activeCheckpoint || null,
+      retrievedDocs,
+      toolCall,
+    }),
   };
 }
 
 export async function narrateCheckpoint(checkpoint, options = {}) {
   if (!checkpoint) return null;
-  const { geminiKey, viewportContext } = options;
+  const startedAt = performance.now();
+  const { geminiKey, viewportContext, onToken } = options;
   let reply = checkpoint.narration;
+  let engine = "Local";
 
   const corpusContext = checkpoint.summary || checkpoint.narration;
+  const { retrievedDocs } = buildRetrievedDocs(
+    checkpoint.title || corpusContext || "",
+    4,
+  );
   const serverRes = await callHostApi({
     mode: "checkpoint",
     message: `The visitor just paused on ${checkpoint.title}. Give a brief, natural 1-2 sentence aside as Rahman.`,
     viewportContext,
     corpusContext,
+    stream: Boolean(onToken),
+    onToken,
   });
 
   if (serverRes?.reply) {
     reply = serverRes.reply;
+    engine = serverRes.provider === "groq" ? "Groq Live" : "Gemini Live";
   } else if (geminiKey) {
     try {
       const enhanced = await tryGeminiByok(
@@ -546,14 +593,32 @@ export async function narrateCheckpoint(checkpoint, options = {}) {
         viewportContext,
         geminiKey,
       );
-      if (enhanced) reply = enhanced;
+      if (enhanced) {
+        reply = enhanced;
+        engine = "Gemini BYOK";
+      }
     } catch {
       // Keep local checkpoint narration
     }
   }
 
+  const toolCall = { name: "checkpoint", label: checkpoint.title };
+
   return {
     checkpoint,
     reply,
+    engine,
+    trace: buildTrace({
+      engine,
+      startedAt,
+      activeCheckpoint: viewportContext?.activeCheckpoint || {
+        id: checkpoint.id,
+        kind: checkpoint.kind || "section",
+        entityId: checkpoint.entityId ?? null,
+        title: checkpoint.title,
+      },
+      retrievedDocs,
+      toolCall,
+    }),
   };
 }

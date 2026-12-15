@@ -98,6 +98,47 @@ async function callGroq(systemPrompt, userPrompt, apiKey) {
   return safeJsonParse(raw);
 }
 
+function chunkReplyWords(text, groupSize = 2) {
+  const tokens = String(text || "").match(/\S+\s*/g);
+  if (!tokens || tokens.length === 0) return [String(text || "")];
+  const chunks = [];
+  for (let i = 0; i < tokens.length; i += groupSize) {
+    chunks.push(tokens.slice(i, i + groupSize).join(""));
+  }
+  return chunks;
+}
+
+function sendSseStream(res, { provider, reply, action }) {
+  if (typeof res.status === "function") {
+    res.status(200);
+  } else {
+    res.statusCode = 200;
+  }
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Cache-Control", "no-cache, no-transform");
+  res.setHeader("Connection", "keep-alive");
+  if (typeof res.flushHeaders === "function") {
+    res.flushHeaders();
+  }
+
+  const writeEvent = (payload) => {
+    res.write(`data: ${JSON.stringify(payload)}\n\n`);
+  };
+
+  for (const chunk of chunkReplyWords(reply)) {
+    writeEvent({ token: chunk });
+  }
+
+  writeEvent({
+    done: true,
+    ok: true,
+    provider,
+    reply,
+    action,
+  });
+  return res.end();
+}
+
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
@@ -129,6 +170,11 @@ export default async function handler(req, res) {
   const message = String(body.message || "").slice(0, 600);
   const viewportContext = body.viewportContext || {};
   const corpusContext = String(body.corpusContext || "").slice(0, 3200);
+  const wantsStream =
+    body.stream === true ||
+    (body.stream !== false &&
+      typeof req.headers?.accept === "string" &&
+      req.headers.accept.includes("text/event-stream"));
 
   const systemPrompt = buildSystemInstruction(mode);
   const userPrompt = [
@@ -153,11 +199,18 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: false, fallback: true, reason: "upstream_empty" });
     }
 
+    const reply = parsed.reply.trim();
+    const action = parsed.action || { type: "none" };
+
+    if (wantsStream) {
+      return sendSseStream(res, { provider, reply, action });
+    }
+
     return res.status(200).json({
       ok: true,
       provider,
-      reply: parsed.reply.trim(),
-      action: parsed.action || { type: "none" },
+      reply,
+      action,
     });
   } catch {
     return res.status(200).json({ ok: false, fallback: true, reason: "upstream_error" });
