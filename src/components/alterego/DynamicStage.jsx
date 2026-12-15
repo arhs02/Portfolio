@@ -54,13 +54,13 @@ function formatBullet(text) {
     .split(/(\*\*[^*]+\*\*|`[^`]+`)/g)
     .map((part, i) => {
       if (part.startsWith("**") && part.endsWith("**")) {
-        return <strong key={i} className="font-semibold text-stone-900">{part.slice(2, -2)}</strong>;
+        return <strong key={i} className="font-semibold text-stone-50">{part.slice(2, -2)}</strong>;
       }
       if (part.startsWith("`") && part.endsWith("`")) {
         return (
           <code
             key={i}
-            className="rounded bg-stone-100 px-1.5 py-0.5 text-[12px] text-stone-800 border border-stone-200/80"
+            className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[12px] text-[#f3dfb8] border border-white/15"
           >
             {part.slice(1, -1)}
           </code>
@@ -74,7 +74,7 @@ function ExperienceDetailModal({ role, onClose }) {
   if (!role) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/35 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-sm"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -100,12 +100,12 @@ function ExperienceDetailModal({ role, onClose }) {
         <div className="pr-10">
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="ae-eyebrow-pill">{tenure(role)}</span>
-            <span className="text-xs text-stone-500">{role.location}</span>
+            <span className="font-mono text-xs text-stone-400">{role.location}</span>
           </div>
-          <h2 className="mt-2 font-serif text-3xl text-stone-900 sm:text-4xl">
+          <h2 className="mt-2 font-serif text-3xl text-stone-50 sm:text-4xl">
             {role.company}
           </h2>
-          <p className="mt-1 text-sm text-[#8a6a3f]">
+          <p className="mt-1 text-sm text-[#e2b878]">
             {role.role}
             {role.project ? ` — ${role.project}` : ""}
           </p>
@@ -122,16 +122,16 @@ function ExperienceDetailModal({ role, onClose }) {
         <div className="mt-6 space-y-6">
           {role.stints.map((st) => (
             <div key={st.period}>
-              <div className="mb-3 flex items-center justify-between border-b border-stone-200 pb-2 text-xs text-stone-500">
+              <div className="mb-3 flex items-center justify-between border-b border-white/15 pb-2 font-mono text-xs text-stone-400">
                 <span>{st.period}</span>
                 <span>{formatMonths(monthsIn(st.start, st.end, st.months))}</span>
               </div>
               {st.sections.map((sec) => (
                 <section key={sec.title} className="mt-5">
-                  <h3 className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#8a6a3f]">
+                  <h3 className="mb-2.5 font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[#e2b878]">
                     {sec.title}
                   </h3>
-                  <ul className="list-disc space-y-2.5 pl-5 text-sm leading-relaxed text-stone-700">
+                  <ul className="list-disc space-y-2.5 pl-5 text-sm leading-relaxed text-stone-300">
                     {sec.bullets.map((b, i) => (
                       <li key={i}>{formatBullet(b)}</li>
                     ))}
@@ -162,14 +162,14 @@ function ProjectCardEditorial({
       transition={{ duration: 0.28, delay: Math.min(index * 0.03, 0.22) }}
       className="ae-paper-card flex flex-col"
     >
-      <div className="mb-2.5 flex items-center justify-between gap-2 text-[11px] uppercase tracking-[0.16em] text-stone-400">
+      <div className="mb-2.5 flex items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-[0.16em] text-stone-400">
         <span>{project.status}</span>
         <span>{project.year}</span>
       </div>
-      <h3 className="font-serif text-2xl leading-snug text-stone-900">
+      <h3 className="font-serif text-2xl leading-snug text-stone-50">
         {project.title}
       </h3>
-      <p className="mt-2 text-sm leading-relaxed text-stone-600">
+      <p className="mt-2 text-sm leading-relaxed text-stone-300">
         {project.description}
       </p>
 
@@ -233,7 +233,7 @@ export default function DynamicStage({
       `[data-checkpoint="${highlightedCheckpointId}"]`,
     );
     if (el && typeof el.scrollIntoView === "function") {
-      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
   }, [highlightedCheckpointId, activeView]);
 
@@ -306,7 +306,7 @@ export default function DynamicStage({
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                   <p className="ae-section-kicker">Curated Selection</p>
-                  <h2 className="mt-1 font-serif text-3xl text-stone-900 sm:text-4xl">
+                  <h2 className="mt-1 font-serif text-3xl text-stone-50 sm:text-4xl">
                     Selected Work
                   </h2>
                 </div>
@@ -354,10 +354,10 @@ export default function DynamicStage({
                       <span className="ae-now-badge">Present</span>
                     )}
                   </div>
-                  <h2 className="mt-2 font-serif text-3xl text-stone-900 sm:text-4xl">
+                  <h2 className="mt-2 font-serif text-3xl text-stone-50 sm:text-4xl">
                     {spotlightRole.company}
                   </h2>
-                  <p className="text-sm text-[#8a6a3f]">
+                  <p className="text-sm text-[#e2b878]">
                     {spotlightRole.role} · {spotlightRole.location}
                   </p>
                 </div>
@@ -379,15 +379,15 @@ export default function DynamicStage({
                 </div>
               </div>
 
-              <p className="mt-4 text-sm leading-relaxed text-stone-600">
+              <p className="mt-4 text-sm leading-relaxed text-stone-300">
                 {spotlightRole.blurb}
               </p>
 
               <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
                 {spotlightRole.headline.map((h) => (
                   <div key={h.label} className="ae-metric-box">
-                    <div className="font-serif text-2xl text-stone-900">{h.value}</div>
-                    <div className="mt-0.5 text-xs text-stone-500">{h.label}</div>
+                    <div className="font-serif text-2xl text-stone-50">{h.value}</div>
+                    <div className="mt-0.5 text-xs text-stone-400">{h.label}</div>
                   </div>
                 ))}
               </div>
@@ -401,7 +401,7 @@ export default function DynamicStage({
         <div data-checkpoint="section-experience" className="space-y-5">
           <div>
             <p className="ae-section-kicker">Timeline</p>
-            <h2 className="mt-1 font-serif text-3xl text-stone-900 sm:text-4xl">
+            <h2 className="mt-1 font-serif text-3xl text-stone-50 sm:text-4xl">
               Experience ({experience.length} Roles)
             </h2>
           </div>
@@ -423,27 +423,27 @@ export default function DynamicStage({
                   className="ae-paper-card flex flex-col"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] uppercase tracking-[0.18em] text-stone-400">
+                    <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-stone-400">
                       0{idx + 1} · {tenure(role)}
                     </span>
                     {isCurrent && <span className="ae-now-badge">Present</span>}
                   </div>
-                  <h3 className="mt-2 font-serif text-2xl text-stone-900">
+                  <h3 className="mt-2 font-serif text-2xl text-stone-50">
                     {role.company}
                   </h3>
-                  <p className="text-xs font-medium text-[#8a6a3f]">
+                  <p className="text-xs font-medium text-[#e2b878]">
                     {role.role} · {role.stints[0]?.period}
                   </p>
-                  <p className="mt-3 text-sm leading-relaxed text-stone-600">
+                  <p className="mt-3 text-sm leading-relaxed text-stone-300">
                     {role.blurb}
                   </p>
                   <div className="mt-4 grid grid-cols-2 gap-2">
                     {role.headline.slice(0, 2).map((h) => (
                       <div key={h.label} className="ae-metric-box">
-                        <div className="font-serif text-xl text-stone-900">
+                        <div className="font-serif text-xl text-stone-50">
                           {h.value}
                         </div>
-                        <div className="text-[11px] text-stone-500">{h.label}</div>
+                        <div className="text-[11px] text-stone-400">{h.label}</div>
                       </div>
                     ))}
                   </div>
@@ -476,7 +476,7 @@ export default function DynamicStage({
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="ae-section-kicker">Archive</p>
-              <h2 className="mt-1 font-serif text-3xl text-stone-900 sm:text-4xl">
+              <h2 className="mt-1 font-serif text-3xl text-stone-50 sm:text-4xl">
                 Projects ({filteredProjects.length})
               </h2>
             </div>
@@ -534,7 +534,7 @@ export default function DynamicStage({
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="ae-section-kicker">December 2026</p>
-              <h2 className="font-serif text-3xl text-stone-900 sm:text-4xl">
+              <h2 className="font-serif text-3xl text-stone-50 sm:text-4xl">
                 Resume
               </h2>
             </div>
@@ -563,10 +563,10 @@ export default function DynamicStage({
               </button>
             </div>
           </div>
-          <div className="overflow-hidden rounded-xl border border-stone-200 bg-stone-100/80 p-3">
+          <div className="overflow-hidden rounded-xl border border-white/15 bg-white/95 p-3">
             <Suspense
               fallback={
-                <div className="py-12 text-center text-sm text-stone-500">
+                <div className="py-12 text-center text-sm text-stone-600">
                   Rendering resume…
                 </div>
               }
@@ -582,7 +582,7 @@ export default function DynamicStage({
         <div data-checkpoint="section-skills" className="space-y-5">
           <div>
             <p className="ae-section-kicker">Select any skill for context</p>
-            <h2 className="mt-1 font-serif text-3xl text-stone-900 sm:text-4xl">
+            <h2 className="mt-1 font-serif text-3xl text-stone-50 sm:text-4xl">
               Engineering Toolkit
             </h2>
           </div>
@@ -590,7 +590,7 @@ export default function DynamicStage({
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {PROFILE.skillGroups.map((grp) => (
               <div key={grp.group} className="ae-paper-card">
-                <h3 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#8a6a3f]">
+                <h3 className="font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[#e2b878]">
                   {grp.group}
                 </h3>
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -615,10 +615,10 @@ export default function DynamicStage({
       {activeView === "contact" && (
         <div data-checkpoint="section-contact" className="ae-paper-panel p-6 sm:p-9">
           <p className="ae-section-kicker">San Francisco, CA</p>
-          <h2 className="mt-1 font-serif text-3xl text-stone-900 sm:text-4xl">
+          <h2 className="mt-1 font-serif text-3xl text-stone-50 sm:text-4xl">
             Get in Touch
           </h2>
-          <p className="mt-2 max-w-lg text-sm leading-relaxed text-stone-600">
+          <p className="mt-2 max-w-lg text-sm leading-relaxed text-stone-300">
             Always happy to discuss AI engineering, distributed systems, or
             full-stack product architecture.
           </p>
@@ -626,14 +626,14 @@ export default function DynamicStage({
           <div className="mt-6 space-y-3">
             <div className="ae-contact-row">
               <div className="flex items-center gap-3">
-                <FaEnvelope className="text-[#8a6a3f]" />
+                <FaEnvelope className="text-[#e2b878]" />
                 <div>
-                  <div className="text-[11px] uppercase tracking-wider text-stone-400">
+                  <div className="font-mono text-[11px] uppercase tracking-wider text-stone-400">
                     Email
                   </div>
                   <a
                     href={`mailto:${PROFILE.email}`}
-                    className="text-sm font-medium text-stone-900 hover:text-[#8a6a3f]"
+                    className="text-sm font-medium text-stone-50 hover:text-[#e2b878]"
                   >
                     {PROFILE.email}
                   </a>
@@ -653,15 +653,15 @@ export default function DynamicStage({
               href={PROFILE.linkedin}
               target="_blank"
               rel="noopener noreferrer"
-              className="ae-contact-row hover:border-stone-400"
+              className="ae-contact-row hover:border-[#e2b878]/50"
             >
               <div className="flex items-center gap-3">
-                <FaLinkedin className="text-[#8a6a3f]" />
+                <FaLinkedin className="text-[#e2b878]" />
                 <div>
-                  <div className="text-[11px] uppercase tracking-wider text-stone-400">
+                  <div className="font-mono text-[11px] uppercase tracking-wider text-stone-400">
                     LinkedIn
                   </div>
-                  <div className="text-sm font-medium text-stone-900">
+                  <div className="text-sm font-medium text-stone-50">
                     /in/rahman-hussain
                   </div>
                 </div>
@@ -673,15 +673,15 @@ export default function DynamicStage({
               href={PROFILE.github}
               target="_blank"
               rel="noopener noreferrer"
-              className="ae-contact-row hover:border-stone-400"
+              className="ae-contact-row hover:border-[#e2b878]/50"
             >
               <div className="flex items-center gap-3">
-                <FaGithub className="text-[#8a6a3f]" />
+                <FaGithub className="text-[#e2b878]" />
                 <div>
-                  <div className="text-[11px] uppercase tracking-wider text-stone-400">
+                  <div className="font-mono text-[11px] uppercase tracking-wider text-stone-400">
                     GitHub
                   </div>
-                  <div className="text-sm font-medium text-stone-900">/arhs02</div>
+                  <div className="text-sm font-medium text-stone-50">/arhs02</div>
                 </div>
               </div>
               <FiExternalLink size={14} className="text-stone-400" />

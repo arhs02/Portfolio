@@ -692,7 +692,7 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
           className="ae-brand"
         >
           <span className={`ae-status-dot ae-status-dot--${aiState}`} />
-          <span className="font-serif text-xl tracking-tight text-stone-900">
+          <span className="font-serif text-xl tracking-tight text-stone-100">
             Rahman Hussain
           </span>
         </button>
@@ -820,7 +820,7 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
           aria-label="Optional Gemini key"
         >
           <div className="flex items-center justify-between">
-            <h3 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#8a6a3f]">
+            <h3 className="font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[#e2b878]">
               Optional Response Model
             </h3>
             <button
@@ -832,7 +832,7 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
               <FiX size={13} />
             </button>
           </div>
-          <p className="mt-2 text-xs leading-relaxed text-stone-600">
+          <p className="mt-2 text-xs leading-relaxed text-stone-300">
             Runs locally by default (and via Vercel free tier when deployed).
             Optionally paste a personal Gemini API key for this browser session:
           </p>
@@ -875,12 +875,12 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
             className="ae-hero-intro"
           >
             <p className="ae-section-kicker">San Francisco · Software Engineer</p>
-            <h1 className="mt-3 font-serif text-4xl leading-[1.03] text-stone-900 sm:text-5xl lg:text-[3.5rem]">
+            <h1 className="mt-3 font-serif text-4xl leading-[1.03] text-stone-50 sm:text-5xl lg:text-[3.5rem]">
               Abdul Rahman
               <br />
-              <span className="italic text-[#8a6a3f]">Hussain Siddique</span>
+              <span className="italic text-[#e2b878]">Hussain Siddique</span>
             </h1>
-            <p className="mt-4 max-w-sm text-sm leading-relaxed text-stone-600">
+            <p className="mt-4 max-w-sm text-sm leading-relaxed text-stone-300">
               Full stack and AI systems engineer. Scroll anywhere and I&apos;ll
               walk you through what you&apos;re viewing — or ask me directly by
               voice or text.
