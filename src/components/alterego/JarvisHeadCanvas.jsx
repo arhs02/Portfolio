@@ -1,6 +1,191 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+
+const UYUNI_LIGHT_PALETTES = {
+  dawn: {
+    rimHex: "#f4b6a4",
+    keyHex: "#fff0e2",
+    rimIntensity: 1.62,
+  },
+  day: {
+    rimHex: "#cfe0f2",
+    keyHex: "#f7faff",
+    rimIntensity: 1.38,
+  },
+  dusk: {
+    rimHex: "#eba25c",
+    keyHex: "#ffe6c7",
+    rimIntensity: 1.72,
+  },
+  auto: {
+    rimHex: "#eecba0",
+    keyHex: "#fff4e0",
+    rimIntensity: 1.45,
+  },
+};
+
+const AUTO_CYCLE_ORDER = ["dawn", "day", "dusk"];
+
+function clamp01(value) {
+  if (typeof value !== "number" || !Number.isFinite(value)) return 0;
+  return Math.min(1, Math.max(0, value));
+}
+
+function sanitizeBustUrl(raw) {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.startsWith("//") || trimmed.startsWith("/\\")) {
+    return null;
+  }
+  for (let i = 0; i < trimmed.length; i++) {
+    const code = trimmed.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f) return null;
+  }
+  try {
+    const parsed = new URL(trimmed, "https://local.invalid");
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      return null;
+    }
+    return trimmed;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolves an explicit drop-in GLB bust URL from props, `?bust=` query, or env.
+ * Returns `null` when unconfigured so zero speculative 404 probes are sent.
+ */
+function resolveBustUrl(search, envUrl, propUrl) {
+  if (propUrl === null) return null;
+  if (typeof propUrl === "string" && propUrl.trim()) {
+    return sanitizeBustUrl(propUrl);
+  }
+  if (typeof search === "string" && search.trim()) {
+    const params = new URLSearchParams(search);
+    if (params.has("bust")) {
+      const queryBust = params.get("bust");
+      if (queryBust && queryBust.trim()) {
+        return sanitizeBustUrl(queryBust);
+      }
+      return null;
+    }
+  }
+  return sanitizeBustUrl(envUrl);
+}
+
+/**
+ * Maps Uyuni time-of-day lighting mode to gallery rim & key light coloration.
+ */
+function rimColorsForLightMode(lightMode) {
+  const key = typeof lightMode === "string" ? lightMode.toLowerCase() : "auto";
+  const palette = UYUNI_LIGHT_PALETTES[key] || UYUNI_LIGHT_PALETTES.auto;
+  return { ...palette };
+}
+
+/**
+ * Drives ARKit morph target influences cleanly in `[0..1]` without creating undefined keys.
+ */
+function applyArkitMorphs(morphTargets, dict, state = {}) {
+  if (!morphTargets || !dict || typeof morphTargets.length !== "number") {
+    return morphTargets;
+  }
+
+  const jawOpen = clamp01(state?.jawOpen ?? 0);
+  const blinkWave = clamp01(state?.blinkWave ?? 0);
+  const mouthRound = clamp01(state?.mouthRound ?? 0);
+  const mouthWidth =
+    typeof state?.mouthWidth === "number" ? state.mouthWidth : 0.5;
+  const energy = clamp01(state?.energy ?? 0);
+  const isSpeaking = Boolean(state?.isSpeaking);
+  const isThinking = Boolean(state?.isThinking);
+  const isListening = Boolean(state?.isListening);
+  const gazeX = typeof state?.gazeX === "number" ? state.gazeX : 0;
+  const gazeY = typeof state?.gazeY === "number" ? state.gazeY : 0;
+
+  const browInnerUp = isListening
+    ? 0.56
+    : isThinking
+      ? 0.22
+      : isSpeaking
+        ? clamp01(0.14 + energy * 0.34)
+        : 0.04;
+  const browDown = isThinking ? 0.44 : 0;
+  const browOuterUp = isListening
+    ? 0.44
+    : isSpeaking
+      ? clamp01(0.1 + energy * 0.3)
+      : 0;
+  const smile = isListening ? 0.18 : isSpeaking ? 0.14 : isThinking ? 0.04 : 0.1;
+  const mouthStretch = clamp01((mouthWidth - 0.5) * 0.85);
+  const lookX = THREE.MathUtils.clamp(gazeX * 18, -1, 1);
+  const lookY = THREE.MathUtils.clamp(gazeY * 22, -1, 1);
+
+  const targets = {
+    jawOpen,
+    eyeBlinkLeft: blinkWave,
+    eyeBlinkRight: blinkWave,
+    browInnerUp,
+    browDownLeft: browDown,
+    browDownRight: browDown,
+    browOuterUpLeft: browOuterUp,
+    browOuterUpRight: browOuterUp,
+    mouthFunnel: clamp01(mouthRound * 0.65),
+    mouthPucker: clamp01(mouthRound * 0.42),
+    mouthStretchLeft: mouthStretch,
+    mouthStretchRight: mouthStretch,
+    mouthSmileLeft: smile,
+    mouthSmileRight: smile,
+    eyeLookInLeft: clamp01(lookX),
+    eyeLookOutRight: clamp01(lookX),
+    eyeLookOutLeft: clamp01(-lookX),
+    eyeLookInRight: clamp01(-lookX),
+    eyeLookUpLeft: clamp01(lookY),
+    eyeLookUpRight: clamp01(lookY),
+    eyeLookDownLeft: clamp01(-lookY),
+    eyeLookDownRight: clamp01(-lookY),
+  };
+
+  for (const [name, value] of Object.entries(targets)) {
+    if (!Object.prototype.hasOwnProperty.call(dict, name)) continue;
+    const idx = dict[name];
+    if (typeof idx === "number" && idx >= 0 && idx < morphTargets.length) {
+      morphTargets[idx] = clamp01(value);
+    }
+  }
+
+  return morphTargets;
+}
+
+function disposeObjectTree(root) {
+  if (!root || typeof root.traverse !== "function") return;
+  const disposed = new Set();
+
+  root.traverse((obj) => {
+    if (obj.geometry && !disposed.has(obj.geometry)) {
+      disposed.add(obj.geometry);
+      obj.geometry.dispose?.();
+    }
+    const materials = Array.isArray(obj.material)
+      ? obj.material
+      : obj.material
+        ? [obj.material]
+        : [];
+    for (const mat of materials) {
+      if (!mat || disposed.has(mat)) continue;
+      disposed.add(mat);
+      for (const value of Object.values(mat)) {
+        if (value && value.isTexture && !disposed.has(value)) {
+          disposed.add(value);
+          value.dispose?.();
+        }
+      }
+      mat.dispose?.();
+    }
+  });
+}
 
 function createSculptedHeadGeometry() {
   const geo = new THREE.SphereGeometry(1, 72, 60);
@@ -170,10 +355,13 @@ export default function JarvisHeadCanvas({
   aiState = "idle",
   docked = false,
   onUndock,
+  lightMode = "auto",
+  bustUrl,
 }) {
   const containerRef = useRef(null);
   const aiStateRef = useRef(aiState);
   const dockedRef = useRef(docked);
+  const lightModeRef = useRef(lightMode);
   const pointerRef = useRef({ x: 0, y: 0 });
   const [webglUnavailable, setWebglUnavailable] = useState(false);
 
@@ -184,6 +372,10 @@ export default function JarvisHeadCanvas({
   useEffect(() => {
     dockedRef.current = docked;
   }, [docked]);
+
+  useEffect(() => {
+    lightModeRef.current = lightMode;
+  }, [lightMode]);
 
   useEffect(() => {
     const onPointerMove = (e) => {
@@ -262,6 +454,9 @@ export default function JarvisHeadCanvas({
     const headPivot = new THREE.Group();
     bustRoot.add(headPivot);
 
+    const proceduralHeadGroup = new THREE.Group();
+    headPivot.add(proceduralHeadGroup);
+
     // Warm satin limestone / porcelain material with rich studio shading
     const alabasterMat = new THREE.MeshPhysicalMaterial({
       color: 0xddd4c6,
@@ -277,7 +472,7 @@ export default function JarvisHeadCanvas({
 
     const headGeo = createSculptedHeadGeometry();
     const headMesh = new THREE.Mesh(headGeo, alabasterMat);
-    headPivot.add(headMesh);
+    proceduralHeadGroup.add(headMesh);
 
     // Subtle sculptural ears on left/right sides
     const earGeo = new THREE.SphereGeometry(0.18, 24, 20);
@@ -288,7 +483,7 @@ export default function JarvisHeadCanvas({
     const rightEar = new THREE.Mesh(earGeo, alabasterMat);
     rightEar.position.set(0.87, -0.02, -0.06);
     rightEar.rotation.z = -0.08;
-    headPivot.add(leftEar, rightEar);
+    proceduralHeadGroup.add(leftEar, rightEar);
 
     // Sculpted gallery shoulders & pedestal
     const bustBaseGeo = createGalleryBustBaseGeometry();
@@ -339,7 +534,7 @@ export default function JarvisHeadCanvas({
     // Expressive obsidian-glass eyes + sculpted eyelids
     const eyeGroup = new THREE.Group();
     eyeGroup.position.set(0, 0.14, 0.82);
-    headPivot.add(eyeGroup);
+    proceduralHeadGroup.add(eyeGroup);
 
     const eyeGeo = new THREE.SphereGeometry(0.082, 28, 24);
     const obsidianEyeMat = new THREE.MeshPhysicalMaterial({
@@ -372,7 +567,7 @@ export default function JarvisHeadCanvas({
     // Sculpted Mouth & Articulated Jaw Lip-Sync Rig
     const mouthGroup = new THREE.Group();
     mouthGroup.position.set(0, -0.46, 0.84);
-    headPivot.add(mouthGroup);
+    proceduralHeadGroup.add(mouthGroup);
 
     const mouthCavityGeo = new THREE.SphereGeometry(0.115, 24, 16);
     mouthCavityGeo.scale(1.25, 0.48, 0.35);
@@ -406,6 +601,106 @@ export default function JarvisHeadCanvas({
     lowerLip.scale.set(1.06, 0.42, 0.75);
     mouthGroup.add(lowerLip);
 
+    // Articulated sculpted brows above the orbital ridge
+    const browGeo = new THREE.TorusGeometry(
+      0.148,
+      0.019,
+      12,
+      28,
+      Math.PI * 0.72,
+    );
+    browGeo.rotateZ(Math.PI * 0.14);
+    browGeo.translate(0, -0.125, 0);
+
+    const browGroup = new THREE.Group();
+    browGroup.position.set(0, 0.305, 0.895);
+    proceduralHeadGroup.add(browGroup);
+
+    const leftBrow = new THREE.Mesh(browGeo, lipMat);
+    leftBrow.position.set(-0.285, 0, 0);
+    leftBrow.scale.set(1.02, 0.42, 0.78);
+    leftBrow.rotation.set(0.08, -0.22, 0.02);
+
+    const rightBrow = new THREE.Mesh(browGeo, lipMat);
+    rightBrow.position.set(0.285, 0, 0);
+    rightBrow.scale.set(1.02, 0.42, 0.78);
+    rightBrow.rotation.set(0.08, 0.22, -0.02);
+
+    browGroup.add(leftBrow, rightBrow);
+
+    // Guarded drop-in GLB ARKit bust loader (zero probes unless configured)
+    let cancelled = false;
+    const abortController =
+      typeof AbortController !== "undefined" ? new AbortController() : null;
+    let loadedGltfRoot = null;
+    let gltfMorphMeshes = [];
+
+    const search = typeof window !== "undefined" ? window.location.search : "";
+    const envBustUrl =
+      typeof import.meta !== "undefined" && import.meta.env
+        ? import.meta.env.VITE_BUST_URL
+        : undefined;
+    const resolvedBustUrl = resolveBustUrl(search, envBustUrl, bustUrl);
+
+    if (resolvedBustUrl) {
+      (async () => {
+        try {
+          const headRes = await fetch(resolvedBustUrl, {
+            method: "HEAD",
+            signal: abortController?.signal,
+          });
+          if (cancelled || !headRes || !headRes.ok) return;
+
+          const loader = new GLTFLoader();
+          const gltf = await loader.loadAsync(resolvedBustUrl);
+          if (!gltf || !gltf.scene) return;
+          if (cancelled) {
+            disposeObjectTree(gltf.scene);
+            return;
+          }
+
+          const gltfRoot = gltf.scene;
+          const box = new THREE.Box3().setFromObject(gltfRoot);
+          const size = new THREE.Vector3();
+          const center = new THREE.Vector3();
+          box.getSize(size);
+          box.getCenter(center);
+
+          const maxDim = Math.max(size.x, size.y, size.z);
+          if (maxDim > 0 && Number.isFinite(maxDim)) {
+            const scale = 2.35 / maxDim;
+            gltfRoot.scale.setScalar(scale);
+            gltfRoot.position.set(
+              -center.x * scale,
+              -center.y * scale + 0.04,
+              -center.z * scale,
+            );
+          }
+
+          const morphs = [];
+          gltfRoot.traverse((child) => {
+            if (
+              child.isMesh &&
+              child.morphTargetInfluences &&
+              child.morphTargetDictionary
+            ) {
+              morphs.push({
+                influences: child.morphTargetInfluences,
+                dictionary: child.morphTargetDictionary,
+              });
+            }
+          });
+
+          loadedGltfRoot = gltfRoot;
+          gltfMorphMeshes = morphs;
+          proceduralHeadGroup.visible = false;
+          headPivot.add(gltfRoot);
+        } catch {
+          // Retain upgraded procedural bust cleanly when GLB probe fails or aborts
+        }
+      })();
+    }
+
     const resize = () => {
       if (!mount) return;
       const w = Math.max(mount.clientWidth, 1);
@@ -422,6 +717,16 @@ export default function JarvisHeadCanvas({
     let rafId = 0;
     let nextBlinkAt = performance.now() + 2800;
     let blinkProgress = 0;
+    let nextSaccadeAt = performance.now() + 900;
+    let saccadeTargetX = 0;
+    let saccadeTargetY = 0;
+    let saccadeX = 0;
+    let saccadeY = 0;
+
+    const targetRimColor = new THREE.Color();
+    const targetKeyColor = new THREE.Color();
+    const blendColorA = new THREE.Color();
+    const blendColorB = new THREE.Color();
 
     const animate = (now) => {
       rafId = requestAnimationFrame(animate);
@@ -439,21 +744,57 @@ export default function JarvisHeadCanvas({
       const isThinking = stateKey === "thinking";
       const isListening = stateKey === "listening";
 
+      // Subtle ocular micro-saccades layered onto pointer gaze tracking
+      if (now >= nextSaccadeAt) {
+        const rangeX = isThinking ? 0.042 : isSpeaking ? 0.028 : 0.022;
+        const rangeY = isThinking ? 0.026 : 0.014;
+        saccadeTargetX = (Math.random() - 0.5) * 2 * rangeX;
+        saccadeTargetY =
+          (isThinking ? 0.01 : 0) + (Math.random() - 0.5) * 2 * rangeY;
+        const cadenceMs = isThinking
+          ? 650 + Math.random() * 900
+          : isSpeaking
+            ? 750 + Math.random() * 1100
+            : 1100 + Math.random() * 1800;
+        nextSaccadeAt = now + cadenceMs;
+      }
+      saccadeX += (saccadeTargetX - saccadeX) * 0.24;
+      saccadeY += (saccadeTargetY - saccadeY) * 0.24;
+
       // Spring-damped gaze & natural breathing posture
       const gazeMult = dockedRef.current ? 0.26 : 0.32;
       const targetYaw =
         pointerRef.current.x * gazeMult +
         Math.sin(t * 0.45) * 0.055 +
+        saccadeX * 0.35 +
         (isSpeaking ? Math.sin(t * 3.8) * 0.028 : 0);
       const targetPitch =
         pointerRef.current.y * 0.16 +
-        Math.sin(t * 0.65) * 0.025 +
+        Math.sin(t * 0.65) * 0.025 -
+        saccadeY * 0.25 +
         (isThinking ? -0.06 : 0) +
         (isSpeaking ? Math.sin(t * 5.6) * 0.022 * viseme.energy : 0);
 
       headPivot.rotation.y += (targetYaw - headPivot.rotation.y) * 0.065;
       headPivot.rotation.x += (targetPitch - headPivot.rotation.x) * 0.065;
       bustRoot.position.y = 0.34 + Math.sin(t * 1.1) * 0.025;
+
+      const eyeOffsetX = THREE.MathUtils.clamp(
+        pointerRef.current.x * 0.016 + saccadeX * 0.48,
+        -0.026,
+        0.026,
+      );
+      const eyeOffsetY = THREE.MathUtils.clamp(
+        -pointerRef.current.y * 0.01 + saccadeY * 0.42,
+        -0.016,
+        0.016,
+      );
+      leftEye.position.set(-0.29 + eyeOffsetX, eyeOffsetY, 0);
+      rightEye.position.set(0.29 + eyeOffsetX, eyeOffsetY, 0);
+      leftEye.rotation.y = eyeOffsetX * 5.5;
+      rightEye.rotation.y = eyeOffsetX * 5.5;
+      leftEye.rotation.x = -eyeOffsetY * 5.5;
+      rightEye.rotation.x = -eyeOffsetY * 5.5;
 
       // Natural eyelid blink
       if (now >= nextBlinkAt) {
@@ -466,6 +807,31 @@ export default function JarvisHeadCanvas({
       const blinkWave = Math.sin(blinkProgress * Math.PI);
       leftLid.rotation.x = -0.35 + blinkWave * 1.3;
       rightLid.rotation.x = -0.35 + blinkWave * 1.3;
+
+      // Expressive brow articulation across listening, thinking, and speaking
+      const targetBrowY = isListening
+        ? 0.034
+        : isThinking
+          ? -0.026
+          : isSpeaking
+            ? 0.01 + viseme.energy * 0.028
+            : 0;
+      const targetBrowXOffset = isThinking ? 0.266 : 0.285;
+      const targetLeftBrowTilt = isListening
+        ? 0.07
+        : isThinking
+          ? -0.15
+          : isSpeaking
+            ? 0.02 + viseme.energy * 0.06
+            : 0.02;
+
+      leftBrow.position.y += (targetBrowY - leftBrow.position.y) * 0.14;
+      rightBrow.position.y += (targetBrowY - rightBrow.position.y) * 0.14;
+      leftBrow.position.x += (-targetBrowXOffset - leftBrow.position.x) * 0.14;
+      rightBrow.position.x += (targetBrowXOffset - rightBrow.position.x) * 0.14;
+      leftBrow.rotation.z += (targetLeftBrowTilt - leftBrow.rotation.z) * 0.14;
+      rightBrow.rotation.z +=
+        (-targetLeftBrowTilt - rightBrow.rotation.z) * 0.14;
 
       // Subtle, believable lip-sync articulation
       const jawFactor = isSpeaking ? viseme.jawOpen : isListening ? 0.06 : 0.02;
@@ -480,6 +846,58 @@ export default function JarvisHeadCanvas({
       upperLip.scale.set(0.95 + widthFactor * 0.35, 0.38, 0.75);
       lowerLip.position.y = -0.012 - jawFactor * 0.072;
       lowerLip.scale.set(0.9 + widthFactor * 0.32, 0.42, 0.75);
+
+      // Drive ARKit blendshapes on loaded GLB bust when active
+      if (gltfMorphMeshes.length > 0) {
+        const morphState = {
+          jawOpen: jawFactor,
+          mouthWidth: widthFactor,
+          mouthRound: isSpeaking ? viseme.mouthRound : 0.05,
+          energy: isSpeaking ? viseme.energy : 0.04,
+          blinkWave,
+          isSpeaking,
+          isThinking,
+          isListening,
+          gazeX: eyeOffsetX,
+          gazeY: eyeOffsetY,
+        };
+        for (let i = 0; i < gltfMorphMeshes.length; i++) {
+          const { influences, dictionary } = gltfMorphMeshes[i];
+          applyArkitMorphs(influences, dictionary, morphState);
+        }
+      }
+
+      // Uyuni-synced rim & key light coloration
+      const currentMode = lightModeRef.current || "auto";
+      let targetRimIntensity = 1.45;
+      if (currentMode === "auto") {
+        // Mirror AsciiLakesideScene's ~35s Dawn -> Day -> Dusk cycle
+        const cycle = (t * 0.085) % 3.0;
+        const seg = Math.floor(cycle);
+        const frac = cycle - seg;
+        const k = THREE.MathUtils.smoothstep(frac, 0.55, 1.0);
+        const palA = rimColorsForLightMode(AUTO_CYCLE_ORDER[seg % 3]);
+        const palB = rimColorsForLightMode(AUTO_CYCLE_ORDER[(seg + 1) % 3]);
+        blendColorA.set(palA.rimHex);
+        blendColorB.set(palB.rimHex);
+        targetRimColor.copy(blendColorA).lerp(blendColorB, k);
+        blendColorA.set(palA.keyHex);
+        blendColorB.set(palB.keyHex);
+        targetKeyColor.copy(blendColorA).lerp(blendColorB, k);
+        targetRimIntensity = THREE.MathUtils.lerp(
+          palA.rimIntensity,
+          palB.rimIntensity,
+          k,
+        );
+      } else {
+        const pal = rimColorsForLightMode(currentMode);
+        targetRimColor.set(pal.rimHex);
+        targetKeyColor.set(pal.keyHex);
+        targetRimIntensity = pal.rimIntensity;
+      }
+      rimLight.color.lerp(targetRimColor, 0.06);
+      keyLight.color.lerp(targetKeyColor, 0.06);
+      rimLight.intensity += (targetRimIntensity - rimLight.intensity) * 0.06;
 
       // Subtle bronze plinth ring response
       const ringScale = isSpeaking
@@ -496,10 +914,19 @@ export default function JarvisHeadCanvas({
     rafId = requestAnimationFrame(animate);
 
     return () => {
+      cancelled = true;
+      abortController?.abort();
       cancelAnimationFrame(rafId);
       ro.disconnect();
+      if (loadedGltfRoot) {
+        headPivot.remove(loadedGltfRoot);
+        disposeObjectTree(loadedGltfRoot);
+        loadedGltfRoot = null;
+        gltfMorphMeshes = [];
+      }
       headGeo.dispose();
       earGeo.dispose();
+      browGeo.dispose();
       bustBaseGeo.dispose();
       plinthGeo.dispose();
       accentRingGeo.dispose();
@@ -522,7 +949,7 @@ export default function JarvisHeadCanvas({
         mount.removeChild(renderer.domElement);
       }
     };
-  }, [visemeController]);
+  }, [visemeController, bustUrl]);
 
   if (webglUnavailable) {
     return (
@@ -570,3 +997,6 @@ export default function JarvisHeadCanvas({
     </div>
   );
 }
+
+// eslint-disable-next-line react-refresh/only-export-components -- Pure deterministic helpers exported for unit tests and GLB morph consumers
+export { resolveBustUrl, rimColorsForLightMode, applyArkitMorphs };

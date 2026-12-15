@@ -1013,6 +1013,7 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
             visemeController={visemeController}
             aiState={aiState}
             docked={docked}
+            lightMode={seasonMode}
             onUndock={() => {
               stopGuidedTour();
               handleUiAction({ view: "hero" });
