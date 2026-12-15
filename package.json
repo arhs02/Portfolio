@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:wasm": "cargo build --manifest-path rust/portfolio-engine/Cargo.toml --target wasm32-unknown-unknown --release && wasm-bindgen --target web --out-dir src/wasm/pkg rust/portfolio-engine/target/wasm32-unknown-unknown/release/portfolio_engine.wasm",
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run"

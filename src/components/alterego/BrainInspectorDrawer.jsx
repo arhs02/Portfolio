@@ -146,7 +146,11 @@ export default function BrainInspectorDrawer({ open, trace, onClose }) {
                   <FiLayers size={10} />
                   <span>Retrieved Context ({docs.length})</span>
                 </h3>
-                <span className="ae-brain-micro">BM25 Score</span>
+                <span className="ae-brain-micro">
+                  {trace.searchBackend === "rust-wasm"
+                    ? `Rust/WASM · ${trace.retrievalUs ?? 0}µs`
+                    : "BM25 Score"}
+                </span>
               </div>
 
               {docs.length === 0 ? (

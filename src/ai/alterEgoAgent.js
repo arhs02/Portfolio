@@ -3,6 +3,7 @@ import {
   searchKnowledge,
   getAllProjects,
   getAllExperience,
+  getLastSearchTelemetry,
 } from "./knowledgeIndex.js";
 import { getCheckpointById, projectCheckpointId } from "./checkpoints.js";
 import { callHostApi } from "./hostClient.js";
@@ -462,6 +463,7 @@ async function tryGeminiByok(message, localResult, viewportContext, geminiKey) {
 
 function buildRetrievedDocs(query, topK = 4) {
   const hits = searchKnowledge(query, topK);
+  const searchMeta = getLastSearchTelemetry();
   const retrievedDocs = hits.map((h) => ({
     id: h.doc.id,
     kind: h.doc.kind,
@@ -469,7 +471,7 @@ function buildRetrievedDocs(query, topK = 4) {
     score: Number(h.score.toFixed(2)),
     preview: h.doc.text.slice(0, 140),
   }));
-  return { hits, retrievedDocs };
+  return { hits, retrievedDocs, searchMeta };
 }
 
 function buildTrace({
@@ -477,10 +479,19 @@ function buildTrace({
   startedAt,
   activeCheckpoint,
   retrievedDocs,
+  searchMeta,
   toolCall,
 }) {
+  const backend = searchMeta?.backend || "js-fallback";
   return {
-    route: engine === "Local" ? "Local BM25" : engine,
+    route:
+      engine === "Local"
+        ? backend === "rust-wasm"
+          ? "Rust/WASM BM25"
+          : "Local BM25"
+        : engine,
+    searchBackend: backend,
+    retrievalUs: searchMeta?.retrievalUs ?? null,
     latencyMs: Math.round(performance.now() - startedAt),
     activeCheckpoint: activeCheckpoint || null,
     retrievedDocs,
@@ -497,7 +508,7 @@ export async function askAlterEgo(message, options = {}) {
   let toolCall = local.toolCall;
   let engine = "Local";
 
-  const { hits, retrievedDocs } = buildRetrievedDocs(message, 4);
+  const { hits, retrievedDocs, searchMeta } = buildRetrievedDocs(message, 4);
   const corpusContext = hits
     .map((h) => `[${h.doc.title}]: ${h.doc.text.slice(0, 550)}`)
     .join("\n");
@@ -547,6 +558,7 @@ export async function askAlterEgo(message, options = {}) {
       startedAt,
       activeCheckpoint: viewportContext?.activeCheckpoint || null,
       retrievedDocs,
+      searchMeta,
       toolCall,
     }),
   };
@@ -560,7 +572,7 @@ export async function narrateCheckpoint(checkpoint, options = {}) {
   let engine = "Local";
 
   const corpusContext = checkpoint.summary || checkpoint.narration;
-  const { retrievedDocs } = buildRetrievedDocs(
+  const { retrievedDocs, searchMeta } = buildRetrievedDocs(
     checkpoint.title || corpusContext || "",
     4,
   );
@@ -609,6 +621,7 @@ export async function narrateCheckpoint(checkpoint, options = {}) {
         title: checkpoint.title,
       },
       retrievedDocs,
+      searchMeta,
       toolCall,
     }),
   };

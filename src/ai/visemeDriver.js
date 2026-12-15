@@ -4,6 +4,10 @@
  * driven either by SpeechSynthesisUtterance boundary events or an internal timer.
  */
 
+import { getWasmEngineExports, isWasmEngineReady } from "../wasm/engineBridge.js";
+
+const VISEME_CODES = ["SIL", "AA", "EE", "OH", "OO", "MBP", "FF", "TH", "DD"];
+
 const VISEME_TARGETS = {
   SIL: { jawOpen: 0.03, mouthWidth: 0.5, mouthRound: 0.05, energy: 0.04 },
   AA: { jawOpen: 0.88, mouthWidth: 0.62, mouthRound: 0.25, energy: 0.92 },
@@ -35,6 +39,31 @@ function classifyCharPair(ch, next) {
 
 export function buildVisemeTimeline(text, charsPerSecond = 15.5) {
   const clean = String(text || "").toLowerCase();
+
+  if (isWasmEngineReady()) {
+    try {
+      const wasm = getWasmEngineExports();
+      if (wasm?.encode_viseme_timeline) {
+        const packed = wasm.encode_viseme_timeline(clean, charsPerSecond);
+        if (packed && packed.length >= 1) {
+          const totalDurationMs = packed[0];
+          const cues = [];
+          for (let i = 1; i + 3 < packed.length; i += 4) {
+            cues.push({
+              charIndex: packed[i],
+              startMs: packed[i + 1],
+              endMs: packed[i + 2],
+              viseme: VISEME_CODES[packed[i + 3]] || "DD",
+            });
+          }
+          return { cues, totalDurationMs };
+        }
+      }
+    } catch {
+      // Fallback cleanly to JS timeline builder
+    }
+  }
+
   const cues = [];
   let cursorMs = 0;
 

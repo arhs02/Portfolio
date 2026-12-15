@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { getWasmEngineExports, initWasmEngine } from "../wasm/engineBridge.js";
 
 /*
   Peaceful Minute-ASCII Salar de Uyuni — GPU-accelerated color ASCII horizon.
@@ -314,8 +315,120 @@ export default function AsciiLakesideScene({
     }
 
     if (!gl) {
-      setFailed(true);
-      return;
+      let ctx2d = null;
+      try {
+        ctx2d = canvas.getContext("2d", { alpha: false });
+      } catch {
+        ctx2d = null;
+      }
+
+      if (!ctx2d) {
+        setFailed(true);
+        return;
+      }
+
+      // Live CPU Canvas2D fallback powered by the Rust/WASM Uyuni renderer
+      let running2d = true;
+      let raf2d = 0;
+      let resizeTimer2d;
+      let lightValue2d = 0.25;
+      let lastDraw2d = 0;
+      const start2d = performance.now();
+      const cellW = 7;
+      const cellH = 11;
+
+      const resize2d = () => {
+        const w = Math.max(window.innerWidth || 1, 1);
+        const h = Math.max(window.innerHeight || 1, 1);
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+          canvas.style.width = `${w}px`;
+          canvas.style.height = `${h}px`;
+        }
+      };
+      resize2d();
+
+      const onResize2d = () => {
+        clearTimeout(resizeTimer2d);
+        resizeTimer2d = setTimeout(resize2d, 120);
+      };
+      window.addEventListener("resize", onResize2d);
+
+      const draw2d = (now) => {
+        if (!running2d) return;
+        if (!reduced && now - lastDraw2d < 42) {
+          raf2d = requestAnimationFrame(draw2d);
+          return;
+        }
+        lastDraw2d = now;
+
+        const wasm = getWasmEngineExports();
+        if (!wasm?.render_uyuni_ascii_frame) {
+          ctx2d.fillStyle = "#0a1018";
+          ctx2d.fillRect(0, 0, canvas.width, canvas.height);
+          if (!reduced) raf2d = requestAnimationFrame(draw2d);
+          return;
+        }
+
+        const t = (performance.now() - start2d) / 1000;
+        const mode = seasonPropRef.current;
+        if (mode === "auto") {
+          lightValue2d = (t * 0.085) % 3.0;
+        } else {
+          const target = LIGHT_TARGETS[mode] ?? 1.15;
+          lightValue2d += (target - lightValue2d) * 0.1;
+        }
+
+        const cols = Math.max(1, Math.ceil(canvas.width / cellW));
+        const rows = Math.max(1, Math.ceil(canvas.height / cellH));
+        const frame = wasm.render_uyuni_ascii_frame(cols, rows, t, lightValue2d, reduced);
+
+        ctx2d.fillStyle = "#090f17";
+        ctx2d.fillRect(0, 0, canvas.width, canvas.height);
+        ctx2d.font = `700 ${cellH - 1}px ui-monospace, 'SF Mono', Menlo, Monaco, Consolas, monospace`;
+        ctx2d.textAlign = "left";
+        ctx2d.textBaseline = "top";
+
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const offset = (r * cols + c) * 4;
+            const gIdx = frame[offset];
+            if (gIdx === 0) continue;
+            const red = frame[offset + 1];
+            const green = frame[offset + 2];
+            const blue = frame[offset + 3];
+            ctx2d.fillStyle = `rgb(${red},${green},${blue})`;
+            ctx2d.fillText(GLYPH_RAMP[gIdx] || ".", c * cellW, r * cellH);
+          }
+        }
+
+        if (!reduced) raf2d = requestAnimationFrame(draw2d);
+      };
+
+      initWasmEngine().then(() => {
+        if (running2d) draw2d(performance.now());
+      });
+      if (!reduced) raf2d = requestAnimationFrame(draw2d);
+
+      const onVisibility2d = () => {
+        if (document.hidden) {
+          running2d = false;
+          cancelAnimationFrame(raf2d);
+        } else if (!reduced) {
+          running2d = true;
+          draw2d(performance.now());
+        }
+      };
+      document.addEventListener("visibilitychange", onVisibility2d);
+
+      return () => {
+        running2d = false;
+        cancelAnimationFrame(raf2d);
+        clearTimeout(resizeTimer2d);
+        window.removeEventListener("resize", onResize2d);
+        document.removeEventListener("visibilitychange", onVisibility2d);
+      };
     }
 
     let program;

@@ -8,6 +8,7 @@
  */
 
 import { resolveVoiceClipUrl } from "./voiceStudioStore.js";
+import { getWasmEngineExports, isWasmEngineReady } from "../wasm/engineBridge.js";
 
 export function isSpeechRecognitionSupported() {
   if (typeof window === "undefined") return false;
@@ -116,13 +117,20 @@ function playClipWithLipSync(resolved, visemeController, readingMs, onFinish) {
         const tick = () => {
           if (disposed) return;
           analyser.getByteTimeDomainData(bins);
-          let sumSq = 0;
-          for (let i = 0; i < bins.length; i++) {
-            const norm = (bins[i] - 128) / 128;
-            sumSq += norm * norm;
+          let amp = 0;
+          const wasm = isWasmEngineReady() ? getWasmEngineExports() : null;
+          if (wasm?.compute_rms_envelope) {
+            amp = wasm.compute_rms_envelope(bins, 3.4);
+          } else {
+            let sumSq = 0;
+            for (let i = 0; i < bins.length; i++) {
+              const norm = (bins[i] - 128) / 128;
+              sumSq += norm * norm;
+            }
+            const rms = Math.sqrt(sumSq / bins.length);
+            amp = Math.min(1, rms * 3.4);
           }
-          const rms = Math.sqrt(sumSq / bins.length);
-          visemeController?.setExternalAmplitude?.(Math.min(1, rms * 3.4));
+          visemeController?.setExternalAmplitude?.(amp);
           analyserRaf = requestAnimationFrame(tick);
         };
         analyserRaf = requestAnimationFrame(tick);
