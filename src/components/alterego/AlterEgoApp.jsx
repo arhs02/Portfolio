@@ -5,10 +5,13 @@ import {
   FiChevronLeft,
   FiChevronRight,
   FiCompass,
+  FiCpu,
+  FiMenu,
   FiPause,
   FiPlay,
   FiSearch,
   FiSquare,
+  FiSun,
   FiX,
 } from "react-icons/fi";
 import JarvisHeadCanvas from "./JarvisHeadCanvas.jsx";
@@ -79,6 +82,13 @@ function hasUnmanagedModalOpen() {
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components -- Pure deterministic responsive layout helper exported for unit tests
+export function shouldDefaultCollapseChat(
+  width = typeof window !== "undefined" ? window.innerWidth : 1280,
+) {
+  return typeof width === "number" && Number.isFinite(width) && width < 1024;
+}
+
 export default function AlterEgoApp({ onSwitchToClassic }) {
   const rootRef = useRef(null);
   const [activeView, setActiveView] = useState("hero");
@@ -87,7 +97,10 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
   const [openCaseStudy, setOpenCaseStudy] = useState(null);
   const [aiState, setAiState] = useState("idle");
   const [muted, setMuted] = useState(false);
-  const [chatCollapsed, setChatCollapsed] = useState(false);
+  const [chatCollapsed, setChatCollapsed] = useState(() =>
+    shouldDefaultCollapseChat(),
+  );
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [handsFree, setHandsFree] = useState(false);
   const [interimTranscript, setInterimTranscript] = useState("");
@@ -182,8 +195,11 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
         return;
       }
       const next = forceOpen ? true : !commandOpen;
-      if (next && openCaseStudy) {
-        setOpenCaseStudy(null);
+      if (next) {
+        setMobileMenuOpen(false);
+        if (openCaseStudy) {
+          setOpenCaseStudy(null);
+        }
       }
       setCommandOpen(next);
     },
@@ -228,13 +244,24 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
         }
         if (settingsOpen) {
           setSettingsOpen(false);
+          return;
+        }
+        if (mobileMenuOpen) {
+          setMobileMenuOpen(false);
         }
       }
     };
 
     document.addEventListener("keydown", handleGlobalKeyDown);
     return () => document.removeEventListener("keydown", handleGlobalKeyDown);
-  }, [openCaseStudy, commandOpen, brainOpen, settingsOpen, triggerCommandPalette]);
+  }, [
+    openCaseStudy,
+    commandOpen,
+    brainOpen,
+    settingsOpen,
+    mobileMenuOpen,
+    triggerCommandPalette,
+  ]);
 
   const clearTimers = useCallback(() => {
     if (calloutTimerRef.current) {
@@ -479,12 +506,14 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
   const handleUiAction = useCallback((action) => {
     if (!action) return;
     if (action.view === "hero") {
+      setMobileMenuOpen(false);
       setSpotlight(null);
       setHighlightedCheckpointId(null);
       setActiveView("hero");
       return;
     }
     if (action.view === "spotlight") {
+      setMobileMenuOpen(false);
       setSpotlight(action);
       setHighlightedCheckpointId(action.highlightCheckpointId || null);
       setActiveView("spotlight");
@@ -495,6 +524,7 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
       return;
     }
     if (action.view) {
+      setMobileMenuOpen(false);
       setSpotlight(null);
       setHighlightedCheckpointId(action.highlightCheckpointId || null);
       setActiveView(action.view);
@@ -574,6 +604,7 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
   );
 
   const startGuidedTour = useCallback(() => {
+    setMobileMenuOpen(false);
     turnSeqRef.current += 1;
     chatInFlightRef.current = false;
     clearTimers();
@@ -668,6 +699,7 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
   const handleCommandSelect = useCallback(
     (item) => {
       setCommandOpen(false);
+      setMobileMenuOpen(false);
       const act = item?.action;
       if (!act) return;
 
@@ -1083,15 +1115,136 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
           <button
             type="button"
             onClick={() => {
+              setMobileMenuOpen(false);
               stopGuidedTour();
               onSwitchToClassic();
             }}
-            className="ae-btn-secondary"
+            className="ae-btn-secondary hidden sm:inline-flex"
           >
             Classic
           </button>
+
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((v) => !v)}
+            className="ae-mobile-menu-btn"
+            aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="ae-mobile-drawer"
+          >
+            {mobileMenuOpen ? <FiX size={16} /> : <FiMenu size={16} />}
+          </button>
         </div>
       </header>
+
+      {/* Mobile Navigation Drawer (< 900px) */}
+      {mobileMenuOpen && (
+        <>
+          <div
+            className="ae-mobile-backdrop"
+            aria-hidden="true"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <nav
+            id="ae-mobile-drawer"
+            className="ae-mobile-drawer"
+            aria-label="Mobile navigation"
+          >
+            <div className="ae-mobile-drawer-grid">
+              {NAV_ITEMS.map((item) => {
+                const isActive =
+                  activeView === item.id ||
+                  (activeView === "spotlight" && item.id === "projects");
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      stopGuidedTour();
+                      handleUiAction({ view: item.id });
+                      setMobileMenuOpen(false);
+                    }}
+                    className={`ae-mobile-nav-btn ${
+                      isActive ? "ae-mobile-nav-btn--active" : ""
+                    }`}
+                  >
+                    <span>{item.label}</span>
+                    {isActive && <span className="ae-status-dot" />}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="ae-mobile-drawer-divider" />
+
+            <div className="ae-mobile-drawer-actions">
+              <button
+                type="button"
+                onClick={cycleSeason}
+                className="ae-mobile-control-btn"
+                title="Cycle Uyuni ASCII light (Auto, Dawn, Day, Dusk)"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <FiSun size={13} />
+                  <span>Light</span>
+                </span>
+                <span className="ae-mobile-control-meta">
+                  {SEASON_LABELS[seasonMode].replace(/^Light\s*·\s*/, "")}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setLiveGuideEnabled((v) => !v)}
+                className={`ae-mobile-control-btn ${
+                  liveGuideEnabled ? "ae-mobile-control-btn--active" : ""
+                }`}
+                aria-pressed={liveGuideEnabled}
+              >
+                <span className="inline-flex items-center gap-2">
+                  <FiCompass size={13} />
+                  <span>Live Guide</span>
+                </span>
+                <span className="ae-mobile-control-meta">
+                  {liveGuideEnabled ? "On" : "Off"}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setSettingsOpen(false);
+                  setBrainOpen((v) => !v);
+                }}
+                className={`ae-mobile-control-btn ${
+                  brainOpen ? "ae-mobile-control-btn--active" : ""
+                }`}
+              >
+                <span className="inline-flex items-center gap-2">
+                  <FiCpu size={13} />
+                  <span>Inspect Brain</span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  stopGuidedTour();
+                  onSwitchToClassic();
+                }}
+                className="ae-mobile-control-btn"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <FiArrowUpRight size={13} />
+                  <span>Classic</span>
+                </span>
+              </button>
+            </div>
+          </nav>
+        </>
+      )}
 
       {/* Optional session-only Gemini BYOK key popover */}
       {settingsOpen && (
@@ -1279,12 +1432,14 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
         onToggleSettings={() => {
           const next = !settingsOpen;
           setSettingsOpen(next);
+          setMobileMenuOpen(false);
           if (next) setBrainOpen(false);
         }}
         brainOpen={brainOpen}
         onToggleBrain={() => {
           const next = !brainOpen;
           setBrainOpen(next);
+          setMobileMenuOpen(false);
           if (next) setSettingsOpen(false);
         }}
       />

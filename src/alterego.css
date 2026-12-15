@@ -1600,3 +1600,279 @@
   align-items: center;
   gap: 5px;
 }
+
+/* ---- Mobile Navigation Drawer & Responsive 390px Layout ---- */
+
+.ae-mobile-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9999px;
+  background: rgba(244, 241, 234, 0.08);
+  border: 1px solid rgba(244, 241, 234, 0.18);
+  color: #f3efe6;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background-color 0.18s ease, color 0.18s ease;
+}
+
+.ae-mobile-menu-btn:hover,
+.ae-mobile-menu-btn[aria-expanded="true"] {
+  border-color: rgba(226, 184, 120, 0.65);
+  background: rgba(226, 184, 120, 0.14);
+  color: #ffffff;
+}
+
+.ae-mobile-backdrop {
+  position: fixed;
+  top: 3.5rem;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 46;
+  background: rgba(4, 8, 14, 0.56);
+  backdrop-filter: blur(4px);
+}
+
+.ae-mobile-drawer {
+  position: fixed;
+  top: 3.9rem;
+  left: 0.75rem;
+  right: 0.75rem;
+  z-index: 47;
+  max-height: calc(100vh - 4.75rem);
+  overflow-y: auto;
+  border-radius: 18px;
+  padding: 0.9rem;
+  background: rgba(10, 16, 24, 0.94);
+  border: 1px solid rgba(244, 241, 234, 0.16);
+  box-shadow:
+    0 28px 64px rgba(4, 8, 14, 0.68),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(26px) saturate(1.25);
+  animation: aeDrawerSlideDown 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes aeDrawerSlideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ae-mobile-drawer-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.ae-mobile-nav-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.64rem 0.8rem;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(244, 241, 234, 0.12);
+  font-family: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #dcd8cf;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+}
+
+.ae-mobile-nav-btn:hover {
+  border-color: rgba(226, 184, 120, 0.48);
+  color: #f5f2eb;
+}
+
+.ae-mobile-nav-btn--active {
+  background: rgba(226, 184, 120, 0.14);
+  border-color: rgba(226, 184, 120, 0.58);
+  color: #f5f2eb;
+}
+
+.ae-mobile-drawer-divider {
+  height: 1px;
+  margin: 0.75rem 0;
+  background: rgba(244, 241, 234, 0.12);
+}
+
+.ae-mobile-drawer-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.ae-mobile-control-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  width: 100%;
+  padding: 0.58rem 0.75rem;
+  border-radius: 11px;
+  background: rgba(244, 241, 234, 0.06);
+  border: 1px solid rgba(244, 241, 234, 0.14);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: #e7e3da;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+}
+
+.ae-mobile-control-btn:hover {
+  border-color: rgba(226, 184, 120, 0.55);
+  color: #ffffff;
+}
+
+.ae-mobile-control-btn--active {
+  background: rgba(226, 184, 120, 0.14);
+  border-color: rgba(226, 184, 120, 0.55);
+  color: #e2b878;
+}
+
+.ae-mobile-control-meta {
+  font-family: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #e2b878;
+}
+
+@media (min-width: 900px) {
+  .ae-mobile-menu-btn,
+  .ae-mobile-backdrop,
+  .ae-mobile-drawer {
+    display: none;
+  }
+}
+
+@media (max-width: 1023px) {
+  .ae-main--stage {
+    padding-bottom: 8.5rem;
+  }
+}
+
+@media (max-width: 639px) {
+  .ae-topbar {
+    padding: 0.72rem 1rem;
+    gap: 0.5rem;
+  }
+
+  .ae-brand span.font-serif {
+    font-size: 1.05rem;
+  }
+
+  .ae-main--hero {
+    padding-top: 4.5rem;
+    padding-bottom: 5.25rem;
+    gap: 1rem;
+  }
+
+  .ae-main--stage {
+    padding: 5.25rem 1rem 8.5rem;
+  }
+
+  .ae-hero-intro {
+    padding: 1.25rem 1.15rem;
+    margin: 0 0.9rem;
+  }
+
+  .ae-head-stage--hero {
+    width: min(84vw, 340px);
+    height: min(40vh, 300px);
+  }
+
+  .ae-callout--hero {
+    position: relative;
+    top: auto;
+    left: auto;
+    right: auto;
+    width: min(340px, calc(100vw - 2rem));
+    margin: 0 auto 0.65rem;
+  }
+
+  .ae-head-stage--docked,
+  .ae-head-fallback--docked {
+    left: 1rem;
+    bottom: 1rem;
+    width: 72px;
+    height: 72px;
+  }
+
+  .ae-dock-badge {
+    bottom: 4px;
+    padding: 1px 6px;
+    font-size: 7.5px;
+    letter-spacing: 0.06em;
+    gap: 3px;
+  }
+
+  .ae-iphone-pill {
+    right: 1rem;
+    bottom: 1rem;
+    padding: 0.62rem 0.95rem;
+    font-size: 12px;
+  }
+
+  .ae-callout--docked {
+    left: 1rem;
+    bottom: 6.25rem;
+    width: calc(100vw - 2rem);
+    max-width: 280px;
+  }
+
+  .ae-callout--docked .ae-callout-tail {
+    left: 30px;
+  }
+
+  .ae-settings-popover {
+    right: 1rem;
+    bottom: auto;
+    top: 4.25rem;
+    width: calc(100vw - 2rem);
+    max-width: 360px;
+  }
+
+  .ae-paper-card {
+    padding: 1.15rem;
+  }
+
+  .ae-contact-row {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    overflow-wrap: anywhere;
+  }
+
+  .ae-tour-controls {
+    padding: 2px 5px 2px 8px;
+    gap: 2px;
+  }
+
+  .ae-tour-step {
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 479px) {
+  .ae-cmd-kbd {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ae-mobile-drawer {
+    animation: none;
+  }
+}
