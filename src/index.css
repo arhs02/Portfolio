@@ -7,38 +7,38 @@
 }
 
 /* ============================================================
-   SALAR DE UYUNI — tokens
-   Pale, warm, unhurried. Content floats on paper veils above a
-   live mirror-horizon scene.
+   SMOKED OBSIDIAN GLASS — tokens (aligned with Studio View)
+   Dark smoked surfaces floating above the live Uyuni ASCII scene.
    ============================================================ */
 
 :root {
-  /* Ink — deep slate, never black */
-  --ink: #26303c;
-  --ink-dim: #56616e;
-  --ink-faint: #8a94a1;
+  /* Ink — warm ivory and cool silver */
+  --ink: #f5f2eb;
+  --ink-dim: rgba(226, 232, 240, 0.84);
+  --ink-faint: #94a3b8;
 
-  /* Paper — warm off-white veils that sit over the scene */
-  --paper: #fbfaf7;
-  --paper-veil: rgba(251, 250, 247, 0.9);
-  --paper-thin: rgba(251, 250, 247, 0.62);
+  /* Surface — Smoked Obsidian Glass */
+  --paper: #0a1018;
+  --paper-veil: rgba(10, 16, 24, 0.72);
+  --paper-thin: rgba(10, 16, 24, 0.54);
 
   /* Rules */
-  --line: rgba(38, 48, 60, 0.13);
-  --line-soft: rgba(38, 48, 60, 0.07);
+  --line: rgba(255, 255, 255, 0.14);
+  --line-soft: rgba(255, 255, 255, 0.09);
 
-  /* Accent — terracotta, pulled from the salt flat at last light */
-  --accent: #c4744f;
-  --accent-soft: #e0a184;
-  --on-accent: #fbfaf7;
+  /* Accent — warm champagne gold */
+  --accent: #e2b878;
+  --accent-soft: rgba(226, 184, 120, 0.45);
+  --on-accent: #181410;
 
   --font-display: "Cormorant Garamond", Georgia, "Times New Roman", serif;
   --font-body: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --scroll-y: 0px;
   --hero-fade: 1;
 
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 html {
@@ -54,7 +54,7 @@ body,
 html,
 body {
   min-height: 100%;
-  background-color: #cfd8e4;
+  background-color: #06090f;
 }
 
 body {
@@ -70,16 +70,7 @@ body {
 
 /* Static stand-in when WebGL is unavailable. */
 .uyuni-fallback {
-  background: linear-gradient(
-    to bottom,
-    #5a739f 0%,
-    #a3aec4 26%,
-    #cfaab4 42%,
-    #f7d6b4 50%,
-    #edc7ab 54%,
-    #b9a8b4 70%,
-    #8e94ab 100%
-  );
+  background: radial-gradient(circle at 50% 42%, #182334 0%, #0a1018 55%, #06090f 100%);
 }
 
 /* ============================================================
@@ -101,12 +92,12 @@ body {
 
 /* Small wide-tracked label, used for section marks and meta. */
 .mark {
-  font-family: var(--font-body);
+  font-family: var(--font-mono);
   font-size: 0.6875rem;
   font-weight: 500;
-  letter-spacing: 0.32em;
+  letter-spacing: 0.24em;
   text-transform: uppercase;
-  color: var(--ink-faint);
+  color: var(--accent);
 }
 
 /* Text sitting directly on the sky needs a touch of lift. */
@@ -207,12 +198,12 @@ body {
   z-index: 1;
   margin: 2.2rem auto 0;
   max-width: 27rem;
-  color: var(--ink);
+  color: rgba(245, 242, 235, 0.86);
   font-size: 13px;
   line-height: 1.7;
   text-shadow:
-    0 1px 2px rgba(255, 253, 248, 0.55),
-    0 0 14px rgba(255, 253, 248, 0.7);
+    0 1px 12px rgba(4, 8, 16, 0.65),
+    0 1px 2px rgba(4, 8, 16, 0.5);
 }
 
 @media (min-width: 640px) {
@@ -281,24 +272,28 @@ body {
    Surfaces
    ============================================================ */
 
-/* A veil, not a glass card: high opacity, soft edge, no heavy blur. */
+/* Smoked Obsidian Glass surface aligned with Studio View. */
 .veil {
   background: var(--paper-veil);
-  border: 1px solid var(--line-soft);
-  border-radius: 2px;
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  border: 1px solid var(--line);
+  border-radius: 16px;
   box-shadow:
-    0 1px 2px rgba(38, 48, 60, 0.04),
-    0 12px 40px -12px rgba(38, 48, 60, 0.16);
+    0 24px 60px -28px rgba(0, 0, 0, 0.78),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
   transition:
-    box-shadow 0.5s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+    box-shadow 0.45s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.3s ease,
+    transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .veil-lift:hover {
   transform: translateY(-2px);
+  border-color: rgba(226, 184, 120, 0.32);
   box-shadow:
-    0 1px 2px rgba(38, 48, 60, 0.05),
-    0 20px 52px -14px rgba(38, 48, 60, 0.22);
+    0 28px 68px -28px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(226, 184, 120, 0.22);
 }
 
 .hairline {
@@ -311,36 +306,41 @@ body {
    ============================================================ */
 
 .btn-solid {
-  background: var(--ink);
-  color: var(--paper);
-  border: 1px solid var(--ink);
-  border-radius: 2px;
+  background: rgba(226, 184, 120, 0.94);
+  color: var(--on-accent);
+  border: 1px solid rgba(255, 227, 178, 0.4);
+  border-radius: 999px;
   font-size: 0.75rem;
-  letter-spacing: 0.14em;
+  font-weight: 500;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   transition:
-    background-color 0.3s ease,
-    color 0.3s ease;
+    background-color 0.25s ease,
+    border-color 0.25s ease,
+    color 0.25s ease,
+    transform 0.2s ease;
 }
 .btn-solid:hover {
-  background: transparent;
-  color: var(--ink);
+  background: #ecc78a;
+  color: var(--on-accent);
 }
 
 .btn-line {
-  background: transparent;
+  background: rgba(255, 255, 255, 0.05);
   color: var(--ink-dim);
   border: 1px solid var(--line);
-  border-radius: 2px;
+  border-radius: 999px;
   font-size: 0.75rem;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   transition:
-    border-color 0.3s ease,
-    color 0.3s ease;
+    background-color 0.25s ease,
+    border-color 0.25s ease,
+    color 0.25s ease;
 }
 .btn-line:hover {
-  border-color: var(--accent);
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(226, 184, 120, 0.45);
   color: var(--accent);
 }
 
@@ -517,11 +517,12 @@ html.js .reveal[data-inview="true"] .stagger > *:nth-child(4) {
 }
 
 .veil code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 0.85em;
   color: var(--accent);
-  background: rgba(196, 116, 79, 0.07);
-  border-radius: 2px;
+  background: rgba(226, 184, 120, 0.12);
+  border: 1px solid rgba(226, 184, 120, 0.24);
+  border-radius: 4px;
   padding: 0.05em 0.35em;
 }
 
@@ -632,11 +633,12 @@ html.snap-enabled section {
 }
 
 .exp-now {
-  font-family: var(--font-body);
+  font-family: var(--font-mono);
   font-size: 0.625rem;
-  letter-spacing: 0.22em;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--accent);
+  background: rgba(226, 184, 120, 0.1);
   border: 1px solid var(--accent-soft);
   border-radius: 999px;
   padding: 2px 9px;
@@ -777,8 +779,8 @@ html.snap-enabled section {
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: rgba(38, 48, 60, 0.55);
-  backdrop-filter: blur(8px);
+  background: rgba(6, 9, 15, 0.72);
+  backdrop-filter: blur(12px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -791,7 +793,7 @@ html.snap-enabled section {
   max-height: 88vh;
   display: flex;
   flex-direction: column;
-  background: var(--paper);
+  background: rgba(10, 16, 24, 0.94);
   outline: none;
 }
 
@@ -813,9 +815,9 @@ html.snap-enabled section {
   width: 36px;
   height: 36px;
   border: 1px solid var(--line);
-  border-radius: 2px;
+  border-radius: 999px;
   color: var(--ink);
-  background: transparent;
+  background: rgba(255, 255, 255, 0.04);
   cursor: pointer;
   transition:
     border-color 0.25s ease,
@@ -840,11 +842,14 @@ html.snap-enabled section {
   padding: 0;
 }
 .exp-stack li {
+  font-family: var(--font-mono);
   font-size: 0.625rem;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--ink-faint);
+  color: var(--ink-dim);
+  background: rgba(255, 255, 255, 0.05);
   border: 1px solid var(--line);
+  border-radius: 6px;
   padding: 3px 9px;
 }
 

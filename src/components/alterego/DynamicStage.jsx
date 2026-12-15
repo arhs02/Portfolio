@@ -533,7 +533,7 @@ export default function DynamicStage({
         <div data-checkpoint="section-resume" className="ae-paper-panel p-5 sm:p-8">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="ae-section-kicker">December 2026</p>
+              <p className="ae-section-kicker">One-Page PDF</p>
               <h2 className="font-serif text-3xl text-stone-50 sm:text-4xl">
                 Resume
               </h2>

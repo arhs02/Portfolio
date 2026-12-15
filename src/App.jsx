@@ -3,11 +3,11 @@ import {
   useEffect,
   useRef,
   useMemo,
-  useId,
   lazy,
   Suspense,
 } from "react";
 import { FaGithub, FaLinkedin, FaEnvelope } from "react-icons/fa";
+import { FiSun } from "react-icons/fi";
 import AsciiLakesideScene from "./components/AsciiLakesideScene.jsx";
 const ProjectCardLazy = lazy(() => import("./components/ProjectCard.jsx"));
 const CaseStudyLazy = lazy(() => import("./components/CaseStudy.jsx"));
@@ -28,6 +28,14 @@ const SECTIONS = [
   { id: "contact", label: "Contact", num: "06" },
 ];
 
+const CLASSIC_SEASON_CYCLE = ["auto", "dawn", "day", "dusk"];
+const CLASSIC_SEASON_LABELS = {
+  auto: "Light · Auto",
+  dawn: "Dawn",
+  day: "Day",
+  dusk: "Dusk",
+};
+
 function App() {
   const [classicMode, setClassicMode] = useState(false);
 
@@ -43,6 +51,14 @@ function ClassicApp({ onSwitchToAlterEgo }) {
 
   const [activeSection, setActiveSection] = useState("home");
   const [openCaseStudy, setOpenCaseStudy] = useState(null);
+  const [lightMode, setLightMode] = useState("auto");
+
+  const cycleLight = () => {
+    setLightMode((prev) => {
+      const idx = CLASSIC_SEASON_CYCLE.indexOf(prev);
+      return CLASSIC_SEASON_CYCLE[(idx + 1) % CLASSIC_SEASON_CYCLE.length];
+    });
+  };
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [prefersReduced, setPrefersReduced] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
@@ -227,7 +243,7 @@ function ClassicApp({ onSwitchToAlterEgo }) {
 
   return (
     <div className="relative min-h-screen">
-      <AsciiLakesideScene reduced={prefersReduced} />
+      <AsciiLakesideScene reduced={prefersReduced} season={lightMode} />
 
       <div className="relative z-20">
         {sections.map((section) => (
@@ -362,18 +378,30 @@ function ClassicApp({ onSwitchToAlterEgo }) {
         </div>
       )}
 
-      <button
-        type="button"
-        onClick={onSwitchToAlterEgo}
-        className="fixed left-5 bottom-5 z-40 veil px-4 py-2 text-[11px] tracking-[0.18em] uppercase text-[var(--ink)] hover:border-[var(--accent)]"
-      >
-        Studio View
-      </button>
+      <div className="fixed left-5 bottom-5 z-40 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onSwitchToAlterEgo}
+          className="rounded-full border border-white/15 bg-[#0a1018]/80 px-4 py-2 font-mono text-[11px] uppercase tracking-[0.16em] text-stone-100 backdrop-blur-xl transition-colors hover:border-[#e2b878]/50 hover:text-[#e2b878]"
+        >
+          Studio View
+        </button>
+        <button
+          type="button"
+          onClick={cycleLight}
+          title="Cycle Uyuni ASCII sky lighting (Auto, Dawn, Day, Dusk)"
+          className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#0a1018]/80 px-3.5 py-2 font-mono text-[11px] uppercase tracking-[0.14em] text-stone-300 backdrop-blur-xl transition-colors hover:border-[#e2b878]/50 hover:text-[#e2b878]"
+        >
+          <FiSun size={12} />
+          <span>{CLASSIC_SEASON_LABELS[lightMode]}</span>
+        </button>
+      </div>
 
       <Suspense fallback={null}>
         <CaseStudyLazy
           project={openCaseStudy}
           onClose={() => setOpenCaseStudy(null)}
+          theme="dark"
         />
       </Suspense>
     </div>
@@ -413,150 +441,22 @@ function Panel({ num, label, wide, children }) {
    Hero
    ============================================================ */
 
-/* Flat two-tone sprite cloud. The cream shape is the whole silhouette; the
-   periwinkle body is the same cluster pushed down and clipped inside an
-   inset copy of it, so cream survives as a lit rim on the bumps and a thin
-   line round the bottom. Tapered tails stop it reading as stacked circles.
-
-   The clip path id is generated per instance — several of these render at
-   once and a shared id would be invalid markup. */
-function SpriteCloud({ bolt = false }) {
-  const uid = useId();
-  const clipId = `cloudClip${uid.replace(/:/g, "")}`;
-
-  return (
-    <svg className="sprite-cloud" viewBox="0 0 520 176" aria-hidden="true">
-      <defs>
-        <clipPath id={clipId}>
-          <rect x="58" y="84" width="404" height="46" rx="23" />
-          <circle cx="150" cy="84" r="48" />
-          <circle cx="266" cy="62" r="62" />
-          <circle cx="372" cy="76" r="52" />
-          <circle cx="84" cy="104" r="28" />
-          <circle cx="442" cy="106" r="24" />
-        </clipPath>
-      </defs>
-
-      <g fill="#fdf8e6">
-        <rect x="52" y="78" width="416" height="58" rx="29" />
-        <circle cx="150" cy="84" r="54" />
-        <circle cx="266" cy="62" r="68" />
-        <circle cx="372" cy="76" r="58" />
-        <circle cx="84" cy="104" r="34" />
-        <circle cx="442" cy="106" r="30" />
-        <path d="M 58 110 C 40 117 18 127 4 136 C 26 136 46 132 62 127 Z" />
-        <path d="M 462 112 C 480 119 502 129 516 138 C 494 138 474 134 458 129 Z" />
-      </g>
-
-      <g fill="#c0cde9" clipPath={`url(#${clipId})`}>
-        <rect x="58" y="104" width="404" height="32" rx="16" />
-        <circle cx="150" cy="104" r="50" />
-        <circle cx="266" cy="84" r="62" />
-        <circle cx="372" cy="96" r="54" />
-        <circle cx="84" cy="120" r="30" />
-        <circle cx="442" cy="122" r="26" />
-      </g>
-
-      {bolt && (
-        <path
-          className="nimbus-bolt"
-          d="M 268 128 L 245 160 L 258 160 L 251 172 L 276 148 L 261 148 L 272 128 Z"
-          fill="#f0a63c"
-        />
-      )}
-    </svg>
-  );
-}
-
-/* Scattered around the edges of the landing, never across the middle where
-   the copy sits and never below the waterline, which belongs to the scene.
-   dx/dy are where each one flies to as the hero scrolls away. */
-const SKY_CLOUDS = [
-  { t: "4%", l: "-8%", w: "30%", dx: "-190px", dy: "-30px", o: 0.95, d: "21s" },
-  {
-    t: "11%",
-    r: "-9%",
-    w: "33%",
-    dx: "200px",
-    dy: "-22px",
-    o: 0.92,
-    d: "25s",
-    bolt: true,
-  },
-  {
-    t: "25%",
-    l: "-4%",
-    w: "19%",
-    dx: "-150px",
-    dy: "16px",
-    o: 0.8,
-    d: "18s",
-    mid: "l",
-  },
-  {
-    t: "30%",
-    r: "-3%",
-    w: "17%",
-    dx: "165px",
-    dy: "20px",
-    o: 0.78,
-    d: "23s",
-    mid: "r",
-  },
-  { t: "2%", l: "26%", w: "12%", dx: "-90px", dy: "-46px", o: 0.6, d: "27s", inner: true },
-  { t: "7%", r: "25%", w: "11%", dx: "95px", dy: "-40px", o: 0.55, d: "30s", inner: true },
-];
-
-
-
 function Home({ onScrollDown }) {
   return (
     <div className="relative flex min-h-screen w-full flex-col items-center text-center animate-fade-in">
-      {/* Clipped to the hero so clouds can bleed off the edges without
-          giving the page horizontal scroll. Safe to clip here — the only
-          sticky element on the site is in Experience, not the landing. */}
-      <div className="hero-clouds" aria-hidden="true">
-        {SKY_CLOUDS.map((c, i) => (
-          <div
-            key={i}
-            className={[
-              "sky-cloud",
-              c.inner ? "sky-cloud--inner" : "",
-              c.mid ? `sky-cloud--mid-${c.mid}` : "",
-            ]
-              .filter(Boolean)
-              .join(" ")}
-            style={{
-              "--t": c.t,
-              "--l": c.l ?? "auto",
-              "--r": c.r ?? "auto",
-              "--w": c.w,
-              "--dx": c.dx,
-              "--dy": c.dy,
-              "--o": c.o,
-            }}
-          >
-            <div className="sky-cloud-drift" style={{ animationDuration: c.d }}>
-              <SpriteCloud bolt={c.bolt} />
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* The shader puts the waterline at 48% from the top. Everything here
-          has to finish above it, or it lands in the glare. */}
-      <div className="hero-copy w-full px-6 pt-[5vh] sm:px-28">
+      {/* The scene puts the waterline around mid-height; copy sits cleanly above it. */}
+      <div className="hero-copy w-full px-6 pt-[9vh] sm:px-28">
         <p
-          className="on-sky-dim mb-7 text-[10px] sm:text-[11px]"
-          style={{ letterSpacing: "0.44em", textTransform: "uppercase" }}
+          className="font-mono mb-6 text-[10px] sm:text-[11px] text-[#e2b878]"
+          style={{ letterSpacing: "0.34em", textTransform: "uppercase" }}
         >
-          Software Engineer
+          Software &amp; AI Engineer · San Francisco
         </p>
 
         <h1 className="display on-sky text-[clamp(2.6rem,7.5vw,6.5rem)]">
           Abdul Rahman
           <br />
-          <span className="display-em">Hussain Siddique</span>
+          <span className="display-em text-[#e2b878]">Hussain Siddique</span>
         </h1>
 
         <p className="hero-tagline">

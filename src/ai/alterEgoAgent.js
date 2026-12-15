@@ -31,19 +31,14 @@ function formatExperienceReply(role, query = "") {
   const q = String(query || "").toLowerCase();
 
   if (/\b(test|testing|audit|bug|crash|security)\b/.test(q)) {
-    const firstSec = role.stints[0]?.sections?.[1] || role.stints[0]?.sections?.[0];
-    const detail = firstSec?.bullets?.[0]?.replace(/[*`]+/g, "") || role.blurb;
-    return `At ${role.company} (${period}): ${detail}`;
+    return `At ${role.company} (${period}), I focused on reliability and stability across the stack. Full breakdown is on the card.`;
   }
 
   if (/\b(stack|tech|built|build|architecture|tools)\b/.test(q)) {
-    return `At ${role.company} (${period}), I built across ${role.stack.join(", ")}. ${role.blurb}`;
+    return `At ${role.company} (${period}), I worked mostly with ${role.stack.slice(0, 5).join(", ")}. The card has the rest.`;
   }
 
-  const metrics = role.headline
-    .map((h) => `${h.value} ${h.label}`)
-    .join(", ");
-  return `At ${role.company} (${period}), I worked as ${role.role} in ${role.location}. ${role.blurb} Key outcomes: ${metrics}.`;
+  return `At ${role.company} (${period}), I worked as ${role.role} in ${role.location}. I'll let the card do the talking for the details.`;
 }
 
 function formatProjectReply(proj, query = "") {
@@ -51,20 +46,16 @@ function formatProjectReply(proj, query = "") {
   const cs = proj.caseStudy || {};
 
   if (/\b(test|testing|eval|result|outcome|benchmark|metric)\b/.test(q) && cs.results?.length) {
-    return `For ${proj.title}, key verified results: ${cs.results.slice(0, 2).join("; ")}.`;
+    return `Quick snapshot for ${proj.title}: ${cs.results[0]}. Open the case study if you want the full numbers.`;
   }
   if (/\b(why|problem|challenge|constraint)\b/.test(q) && cs.problem) {
-    return `${proj.title} tackles this problem: ${cs.problem}`;
+    return `I built ${proj.title} to solve a pretty specific bottleneck. Check the problem section in the card.`;
   }
   if (/\b(how|build|built|approach|stack|architecture)\b/.test(q) && cs.approach) {
-    const firstPara = cs.approach.split("\n\n")[0];
-    return `How I built ${proj.title} (${(proj.tech || []).slice(0, 5).join(", ")}): ${firstPara}`;
+    return `I built ${proj.title} using ${(proj.tech || []).slice(0, 4).join(", ")}. You can read the architecture inside the card.`;
   }
 
-  const results = cs.results?.slice(0, 2).join("; ");
-  return `${proj.title} (${proj.year}, ${proj.status}): ${proj.description}${
-    results ? ` Outcomes: ${results}.` : ""
-  }`;
+  return `This is ${proj.title} (${proj.year}). Open the card for the full story and stack.`;
 }
 
 function resolveDeicticContext(rawQuery, viewportContext) {
@@ -153,7 +144,7 @@ function detectIntentAndAction(rawQuery, viewportContext) {
       toolCall: { name: "start_tour", label: "60s Guided Tour", args: {} },
       uiAction: { startTour: true },
       reply:
-        "Starting a quick guided tour of my portfolio — beginning with my current work at Blovo Animal Health, then DualWield, L-GRIP, ImmersEstate, and my resume.",
+        "Sure — let's take a quick walk through my work, starting with Blovo Animal Health.",
       suggestions: ["Stop tour", "Blovo Animal Health", "Selected AI work"],
     };
   }
@@ -164,7 +155,7 @@ function detectIntentAndAction(rawQuery, viewportContext) {
       toolCall: { name: "return_home", label: "Overview", args: {} },
       uiAction: { view: "hero" },
       reply:
-        "Back on the overview. Ask about my current work at Blovo Animal Health, my ML research, or any project — or start a 60-second guided tour.",
+        "Back on the overview. Scroll around or jump into any project, experience, or the tour.",
       suggestions: [
         "Blovo Animal Health",
         "Selected AI work",
@@ -244,10 +235,10 @@ function detectIntentAndAction(rawQuery, viewportContext) {
   if (/\b(resume|cv|pdf|download)\b/.test(q)) {
     return {
       intent: "resume",
-      toolCall: { name: "open_resume", label: "December 2026 Resume", args: {} },
+      toolCall: { name: "open_resume", label: "Resume", args: {} },
       uiAction: { view: "resume" },
       reply:
-        "Here is my December 2026 resume. It covers my current role at Blovo Animal Health alongside SUNY Research Foundation, Youro, Goodz, DualWield, L-GRIP, and my MS in Computer Science from UB SUNY.",
+        "Here's my one-page resume. You can view it inline or grab the PDF.",
       suggestions: ["Blovo Animal Health", "Selected AI work", "Toolkit"],
     };
   }
@@ -257,7 +248,7 @@ function detectIntentAndAction(rawQuery, viewportContext) {
       intent: "contact",
       toolCall: { name: "show_contact", label: "Contact", args: {} },
       uiAction: { view: "contact" },
-      reply: `You can write to me at ${PROFILE.email}, connect on LinkedIn (/in/rahman-hussain), or browse my public work on GitHub (/arhs02). I'm based in ${PROFILE.location}.`,
+      reply: `You can email me at ${PROFILE.email}, or catch me on GitHub and LinkedIn.`,
       suggestions: ["Resume", "All Experience", "Overview"],
     };
   }
@@ -268,7 +259,7 @@ function detectIntentAndAction(rawQuery, viewportContext) {
       toolCall: { name: "show_skills", label: "Engineering Toolkit", args: {} },
       uiAction: { view: "skills" },
       reply:
-        "I work across TypeScript, Python, Java, and SQL with React, React Native, Expo, Three.js, Node.js, FastAPI, and Spring Boot — paired with PyTorch, LoRA, FAISS/RAG, PostgreSQL, Supabase, Redis, Kafka, Docker, AWS, and Sentry.",
+        "That's my core toolkit — TypeScript, Python, Java, React, PyTorch, and cloud infra. Check the groups below.",
       suggestions: ["Selected AI work", "All Experience", "Resume"],
     };
   }
@@ -289,7 +280,7 @@ function detectIntentAndAction(rawQuery, viewportContext) {
       },
       uiAction: { view: "spotlight", spotlightType: "projects", titles: aiTitles },
       reply:
-        "Here are my recent AI engineering builds: DualWield (a blind Claude and Gemini review CLI with hostile-input isolation), L-GRIP (three fused small models beating a fine-tuned 70B model on HDFS logs at ~4.5x speed), Image Indexing & Semantic Search, and Offline Trend Analyst.",
+        "Here are a few of my AI builds like DualWield and L-GRIP. Click any card for the story and benchmarks.",
       suggestions: ["Open DualWield case study", "L-GRIP", "All Projects"],
     };
   }
@@ -310,7 +301,7 @@ function detectIntentAndAction(rawQuery, viewportContext) {
       },
       uiAction: { view: "spotlight", spotlightType: "projects", titles: mobileTitles },
       reply:
-        "Pulling up my mobile work — including Pantry (Expo, Supabase Row Level Security, and Sentry), Pulse, Lock-IN, and SplitVoice — alongside my React Native engineering at Blovo Animal Health, Youro, and Goodz.",
+        "These are my mobile builds, including Pantry, plus my React Native work at Blovo Animal Health, Youro, and Goodz.",
       suggestions: ["Blovo Animal Health", "All Projects", "Resume"],
     };
   }
@@ -325,7 +316,7 @@ function detectIntentAndAction(rawQuery, viewportContext) {
       },
       uiAction: { view: "experience" },
       reply:
-        "Here is my engineering timeline: currently Full Stack Engineer at Blovo Animal Health in San Francisco, previously Research Aide at SUNY Research Foundation, Software Engineer Intern at Youro, and Software Engineer at Goodz Pvt. Ltd.",
+        "Here's where I've worked — Blovo Animal Health, SUNY Research Foundation, Youro, and Goodz. Expand any role to read more.",
       suggestions: ["Blovo Animal Health", "Selected AI work", "Resume"],
     };
   }
@@ -340,7 +331,7 @@ function detectIntentAndAction(rawQuery, viewportContext) {
       },
       uiAction: { view: "projects" },
       reply:
-        "Opening the full archive of 29 projects — including DualWield, L-GRIP, ImmersEstate (live on Vercel with Three.js and PostgreSQL), Pantry, and Image Indexing & Semantic Search. Select any project to read its case study.",
+        "Here's the full archive — things like DualWield, L-GRIP, ImmersEstate, and Pantry. Pick any card to read more.",
       suggestions: ["Selected AI work", "ImmersEstate", "Resume"],
     };
   }
@@ -355,7 +346,7 @@ function detectIntentAndAction(rawQuery, viewportContext) {
       },
       uiAction: { view: "hero" },
       reply:
-        "I'm Rahman Hussain — a software and AI engineer in San Francisco with an MS in Computer Science from UB SUNY. I'm currently at Blovo Animal Health, and outside of work I build systems like DualWield, L-GRIP, and ImmersEstate.",
+        "I'm Rahman Hussain, a software and AI engineer in San Francisco with an MS in CS from UB SUNY, currently at Blovo Animal Health.",
       suggestions: ["Take a 60s tour", "Selected AI work", "All Experience", "Resume"],
     };
   }
@@ -407,7 +398,7 @@ function detectIntentAndAction(rawQuery, viewportContext) {
     toolCall: null,
     uiAction: null,
     reply:
-      "Ask about my role at Blovo Animal Health, my experience at Youro or SUNY, projects like DualWield and ImmersEstate, or ask for a quick guided tour.",
+      "Ask me about Blovo Animal Health, SUNY, Youro, DualWield, or ImmersEstate — or start the quick tour.",
     suggestions: ["Take a 60s tour", "Blovo Animal Health", "Selected AI work", "Resume"],
   };
 }

@@ -46,7 +46,7 @@ export default function ResumeSection({ pdfUrl, showTitle = true }) {
       </div>
 
       {/* PDF embed with graceful fallback: use canvas-based renderer on iOS or when embedding fails */}
-      <div className="overflow-hidden border border-[var(--line)] bg-[rgba(38,48,60,0.05)] ">
+      <div className="overflow-hidden rounded-xl border border-white/15 bg-white/95 p-2">
         {useCanvasFallback ? (
           <PdfCanvasFallback src={pdfUrl} height={0.7} />
         ) : (

@@ -74,6 +74,7 @@ export class VisemeController {
     this.timeline = { cues: [], totalDurationMs: 0 };
     this.syncedCharIndex = -1;
     this.syncedAt = 0;
+    this.externalAmplitude = null;
     this.current = { ...VISEME_TARGETS.SIL, viseme: "SIL" };
   }
 
@@ -82,7 +83,16 @@ export class VisemeController {
     this.startedAt = performance.now();
     this.syncedCharIndex = -1;
     this.syncedAt = this.startedAt;
+    this.externalAmplitude = null;
     this.active = true;
+  }
+
+  setExternalAmplitude(rms) {
+    if (typeof rms === "number" && Number.isFinite(rms)) {
+      this.externalAmplitude = Math.max(0, Math.min(1, rms));
+    } else {
+      this.externalAmplitude = null;
+    }
   }
 
   syncCharIndex(charIndex) {
@@ -94,6 +104,7 @@ export class VisemeController {
   stop() {
     this.active = false;
     this.syncedCharIndex = -1;
+    this.externalAmplitude = null;
   }
 
   sample(nowMs = performance.now()) {
@@ -123,6 +134,18 @@ export class VisemeController {
           viseme = cue.viseme;
           target = VISEME_TARGETS[viseme] || VISEME_TARGETS.DD;
         }
+      }
+
+      // Live real-voice RMS envelope overrides synthetic jaw height cleanly
+      if (typeof this.externalAmplitude === "number") {
+        const amp = this.externalAmplitude;
+        const base = target || VISEME_TARGETS.SIL;
+        target = {
+          jawOpen: Math.min(1, 0.04 + amp * 0.86),
+          mouthWidth: base.mouthWidth,
+          mouthRound: base.mouthRound,
+          energy: Math.min(1, 0.08 + amp * 0.9),
+        };
       }
     }
 

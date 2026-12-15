@@ -7,6 +7,7 @@ import {
   FiCompass,
   FiCpu,
   FiMenu,
+  FiMic,
   FiPause,
   FiPlay,
   FiSearch,
@@ -20,6 +21,7 @@ import DynamicStage from "./DynamicStage.jsx";
 import SpeechCalloutCloud from "./SpeechCalloutCloud.jsx";
 import BrainInspectorDrawer from "./BrainInspectorDrawer.jsx";
 import CommandPalette from "./CommandPalette.jsx";
+import VoiceStudioModal from "./VoiceStudioModal.jsx";
 import AsciiLakesideScene from "../AsciiLakesideScene.jsx";
 import { askAlterEgo, narrateCheckpoint } from "../../ai/alterEgoAgent.js";
 import { VisemeController } from "../../ai/visemeDriver.js";
@@ -77,9 +79,25 @@ function nowTimeLabel() {
 function hasUnmanagedModalOpen() {
   return Boolean(
     document.querySelector(
-      '[role="dialog"][aria-modal="true"]:not(.ae-cmd-dialog):not(.ae-case-study-dialog)',
+      '[role="dialog"][aria-modal="true"]:not(.ae-cmd-dialog):not(.ae-case-study-dialog):not(.ae-voice-dialog)',
     ),
   );
+}
+
+function inferClipIdForResult(result) {
+  const intent = result?.intent;
+  const act = result?.uiAction;
+  if (!intent) return null;
+  if (intent === "experience" && act?.companyId) return `exp-${act.companyId}`;
+  if (intent === "project" && act?.titles?.[0]) return projectCheckpointId(act.titles[0]);
+  if (intent === "home") return "hero";
+  if (intent === "about") return "about";
+  if (intent === "skills") return "skills";
+  if (intent === "resume") return "resume";
+  if (intent === "contact") return "contact";
+  if (intent === "experience_all") return "experience";
+  if (intent === "projects_all") return "projects";
+  return null;
 }
 
 // eslint-disable-next-line react-refresh/only-export-components -- Pure deterministic responsive layout helper exported for unit tests
@@ -107,6 +125,13 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [brainOpen, setBrainOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
+  const [voiceStudioOpen, setVoiceStudioOpen] = useState(() => {
+    try {
+      return new URLSearchParams(window.location.search).get("record") === "1";
+    } catch {
+      return false;
+    }
+  });
   const [latestTrace, setLatestTrace] = useState(null);
   const [liveGuideEnabled, setLiveGuideEnabled] = useState(true);
   const [guidedTourActive, setGuidedTourActive] = useState(false);
@@ -134,7 +159,7 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
     {
       id: "welcome",
       role: "assistant",
-      text: "Hi, I'm Rahman. Scroll or jump to any section and I'll walk you through what you're looking at — or start a 60-second guided tour.",
+      text: "Hey, I'm Rahman. Click around the site and I'll give you the quick version, or hit the 60s tour.",
       time: nowTimeLabel(),
       suggestions: ["Take a 60s tour", "Blovo Animal Health", "Selected AI work"],
     },
@@ -236,6 +261,10 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
           setOpenCaseStudy(null);
           return;
         }
+        if (voiceStudioOpen) {
+          setVoiceStudioOpen(false);
+          return;
+        }
         if (commandOpen) {
           setCommandOpen(false);
           return;
@@ -261,6 +290,7 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
     return () => document.removeEventListener("keydown", handleGlobalKeyDown);
   }, [
     openCaseStudy,
+    voiceStudioOpen,
     commandOpen,
     brainOpen,
     settingsOpen,
@@ -356,7 +386,7 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
   }, [stopGuidedTour, sttSupported]);
 
   const speakAndDisplay = useCallback(
-    ({ text, eyebrow, actionLabel = "", actionTarget = null, onSpeechFinished }) => {
+    ({ text, clipId = null, eyebrow, actionLabel = "", actionTarget = null, onSpeechFinished }) => {
       stopSpeechRef.current?.();
       try {
         recognizerRef.current?.abort();
@@ -375,6 +405,7 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
 
       stopSpeechRef.current = speakWithVisemes({
         text,
+        clipId,
         visemeController,
         muted: mutedRef.current,
         onStart: () => setAiState("speaking"),
@@ -440,6 +471,7 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
 
         speakAndDisplay({
           text: narrated.reply,
+          clipId: cp.id,
           eyebrow: cp.title,
           actionLabel: cp.kind === "project" ? "Open case study" : "",
           actionTarget:
@@ -596,6 +628,7 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
 
       speakAndDisplay({
         text: cp.narration,
+        clipId: cp.id,
         eyebrow: `Guided Tour · ${index + 1}/${GUIDED_TOUR_STOPS.length} · ${cp.title}`,
         actionLabel: cp.kind === "project" ? "Open case study" : "",
         actionTarget:
@@ -646,6 +679,15 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
         keywords: ["brain", "rag", "bm25", "trace", "inspector", "ai"],
         badge: "Telemetry",
         action: { type: "brain" },
+      },
+      {
+        id: "action-voice-studio",
+        group: "Actions",
+        label: "Record My Voice",
+        subtitle: "Record real voice clips for checkpoints and export manifest",
+        keywords: ["voice", "record", "audio", "mic", "studio", "dub"],
+        badge: "Audio",
+        action: { type: "voice_studio" },
       },
       {
         id: "action-classic",
@@ -722,6 +764,12 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
       if (act.type === "brain") {
         setSettingsOpen(false);
         setBrainOpen(true);
+        return;
+      }
+      if (act.type === "voice_studio") {
+        stopGuidedTour();
+        setSettingsOpen(false);
+        setVoiceStudioOpen(true);
         return;
       }
       if (act.type === "classic") {
@@ -818,7 +866,7 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
           {
             id: `a-${Date.now() + 1}`,
             role: "assistant",
-            text: "Guided tour paused. Feel free to explore on your own or ask me about anything on screen.",
+            text: "Paused the tour. Explore on your own or ask me anything.",
             time: nowTimeLabel(),
           },
         ]);
@@ -915,6 +963,7 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
 
       speakAndDisplay({
         text: result.reply,
+        clipId: inferClipIdForResult(result),
         eyebrow: result.toolCall?.label || activeCheckpointTitle,
       });
     },
@@ -1244,6 +1293,22 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
                 onClick={() => {
                   setMobileMenuOpen(false);
                   stopGuidedTour();
+                  setSettingsOpen(false);
+                  setVoiceStudioOpen(true);
+                }}
+                className="ae-mobile-control-btn"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <FiMic size={13} />
+                  <span>Record Voice</span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  stopGuidedTour();
                   onSwitchToClassic();
                 }}
                 className="ae-mobile-control-btn"
@@ -1289,23 +1354,37 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
             placeholder="Optional Gemini API key…"
             className="ae-search-input mt-3 !pl-3"
           />
-          <div className="mt-3 flex justify-end gap-2">
-            {geminiKey && (
-              <button
-                type="button"
-                onClick={() => handleSaveGeminiKey("")}
-                className="ae-btn-secondary"
-              >
-                Clear
-              </button>
-            )}
+          <div className="mt-3 flex items-center justify-between gap-2">
             <button
               type="button"
-              onClick={() => setSettingsOpen(false)}
-              className="ae-btn-primary"
+              onClick={() => {
+                stopGuidedTour();
+                setSettingsOpen(false);
+                setVoiceStudioOpen(true);
+              }}
+              className="ae-btn-secondary inline-flex items-center gap-1.5"
             >
-              Done
+              <FiMic size={12} />
+              <span>Record My Voice</span>
             </button>
+            <div className="flex items-center gap-2">
+              {geminiKey && (
+                <button
+                  type="button"
+                  onClick={() => handleSaveGeminiKey("")}
+                  className="ae-btn-secondary"
+                >
+                  Clear
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(false)}
+                className="ae-btn-primary"
+              >
+                Done
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -1467,6 +1546,13 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
         items={commandItems}
         onSelect={handleCommandSelect}
         onClose={() => setCommandOpen(false)}
+        closeOnEscape={false}
+      />
+
+      <VoiceStudioModal
+        open={voiceStudioOpen}
+        onClose={() => setVoiceStudioOpen(false)}
+        visemeController={visemeController}
         closeOnEscape={false}
       />
 

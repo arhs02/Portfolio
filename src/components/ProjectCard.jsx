@@ -25,7 +25,7 @@ function ProjectCard({ project, index, onOpenCaseStudy }) {
   return (
     <article className="veil veil-lift flex flex-col text-left overflow-hidden">
       {/* Banner */}
-      <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-[var(--line)] bg-[rgba(38,48,60,0.05)]">
+      <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-[var(--line)] bg-white/[0.03]">
         {showImage ? (
           <ResponsiveImage
             src={image}
@@ -73,7 +73,7 @@ function ProjectCard({ project, index, onOpenCaseStudy }) {
           {tech.map((t) => (
             <span
               key={t}
-              className="text-[10px] tracking-wide px-1.5 py-0.5 border border-[var(--line)] text-[var(--ink-faint)]"
+              className="rounded-md border border-[var(--line)] bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] tracking-wide text-[var(--ink-dim)]"
             >
               {t}
             </span>
