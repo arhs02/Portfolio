@@ -86,7 +86,7 @@ export default function BrainInspectorDrawer({ open, trace, onClose }) {
               <div className="ae-brain-stat">
                 <span className="ae-brain-label">Latency</span>
                 <strong className="ae-brain-value">
-                  {typeof trace.latencyMs === "number"
+                  {Number.isFinite(trace.latencyMs)
                     ? `${trace.latencyMs}ms`
                     : "—"}
                 </strong>

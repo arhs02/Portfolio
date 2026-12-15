@@ -129,6 +129,8 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
   const mutedRef = useRef(muted);
   const geminiKeyRef = useRef(geminiKey);
   const sendMessageRef = useRef(null);
+  const turnSeqRef = useRef(0);
+  const chatInFlightRef = useRef(false);
 
   const sttSupported = useMemo(() => isSpeechRecognitionSupported(), []);
 
@@ -310,11 +312,19 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
         }
       },
       onDwellCheckpoint: async (cp, snapshot) => {
-        if (guidedTourActiveRef.current) return;
+        if (guidedTourActiveRef.current || chatInFlightRef.current) return;
+        const turnId = ++turnSeqRef.current;
         const narrated = await narrateCheckpoint(cp, {
           geminiKey: geminiKeyRef.current,
           viewportContext: snapshot,
         });
+        if (
+          turnSeqRef.current !== turnId ||
+          guidedTourActiveRef.current ||
+          chatInFlightRef.current
+        ) {
+          return;
+        }
         if (narrated?.trace) {
           setLatestTrace(narrated.trace);
         }
@@ -351,6 +361,8 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
     }
 
     return () => {
+      turnSeqRef.current += 1;
+      chatInFlightRef.current = false;
       director.disconnect();
       clearTimers();
       stopSpeechRef.current?.();
@@ -499,6 +511,8 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
   );
 
   const startGuidedTour = useCallback(() => {
+    turnSeqRef.current += 1;
+    chatInFlightRef.current = false;
     clearTimers();
     guidedTourActiveRef.current = true;
     guidedTourPausedRef.current = false;
@@ -552,6 +566,8 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
       if (!text) return;
 
       if (/\bstop tour\b/i.test(text)) {
+        turnSeqRef.current += 1;
+        chatInFlightRef.current = false;
         stopGuidedTour();
         stopSpeechRef.current?.();
         setAiState("idle");
@@ -571,6 +587,9 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
       stopGuidedTour();
       stopSpeechRef.current?.();
 
+      const turnId = ++turnSeqRef.current;
+      chatInFlightRef.current = true;
+
       const userMsg = {
         id: `u-${Date.now()}`,
         role: "user",
@@ -586,26 +605,40 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
       }
 
       const viewportContext = tourDirectorRef.current?.getSnapshot() || {};
-      const result = await askAlterEgo(text, {
-        geminiKey: geminiKeyRef.current,
-        viewportContext,
-        onToken: (partial) => {
-          if (!partial) return;
-          if (calloutTimerRef.current) {
-            clearTimeout(calloutTimerRef.current);
-            calloutTimerRef.current = null;
-          }
-          setCallout({
-            visible: true,
-            text: partial,
-            eyebrow: activeCheckpointTitle || "Rahman",
-            actionLabel: "",
-            actionTarget: null,
-          });
-        },
-      });
+      let result;
+      try {
+        result = await askAlterEgo(text, {
+          geminiKey: geminiKeyRef.current,
+          viewportContext,
+          onToken: (partial) => {
+            if (turnSeqRef.current !== turnId || !partial) return;
+            if (calloutTimerRef.current) {
+              clearTimeout(calloutTimerRef.current);
+              calloutTimerRef.current = null;
+            }
+            setCallout({
+              visible: true,
+              text: partial,
+              eyebrow: activeCheckpointTitle || "Rahman",
+              actionLabel: "",
+              actionTarget: null,
+            });
+          },
+        });
+      } catch {
+        if (turnSeqRef.current === turnId) {
+          setAiState("idle");
+        }
+        return;
+      } finally {
+        if (turnSeqRef.current === turnId) {
+          chatInFlightRef.current = false;
+        }
+      }
 
-      if (result?.trace) {
+      if (turnSeqRef.current !== turnId || !result) return;
+
+      if (result.trace) {
         setLatestTrace(result.trace);
       }
 
@@ -1034,9 +1067,17 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
         quickPrompts={QUICK_PROMPTS}
         collapsed={chatCollapsed}
         onToggleCollapse={() => setChatCollapsed((v) => !v)}
-        onToggleSettings={() => setSettingsOpen((v) => !v)}
+        onToggleSettings={() => {
+          const next = !settingsOpen;
+          setSettingsOpen(next);
+          if (next) setBrainOpen(false);
+        }}
         brainOpen={brainOpen}
-        onToggleBrain={() => setBrainOpen((v) => !v)}
+        onToggleBrain={() => {
+          const next = !brainOpen;
+          setBrainOpen(next);
+          if (next) setSettingsOpen(false);
+        }}
       />
 
       <BrainInspectorDrawer

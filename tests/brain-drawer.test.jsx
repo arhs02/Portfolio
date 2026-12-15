@@ -69,6 +69,48 @@ function stubMatchMedia() {
   );
 }
 
+function createControllableSseStream() {
+  const encoder = new TextEncoder();
+  let controller;
+  const body = new ReadableStream({
+    start(ctrl) {
+      controller = ctrl;
+    },
+  });
+  return {
+    body,
+    push(chunk) {
+      controller.enqueue(encoder.encode(chunk));
+    },
+    close() {
+      controller.close();
+    },
+  };
+}
+
+function submitChatMessage(container, text) {
+  const input = container.querySelector('input[aria-label="Message Rahman"]');
+  const form = container.querySelector("form.ae-iphone-inputbar");
+  expect(input).not.toBeNull();
+  expect(form).not.toBeNull();
+
+  const setInputValue = Object.getOwnPropertyDescriptor(
+    window.HTMLInputElement.prototype,
+    "value",
+  ).set;
+
+  act(() => {
+    setInputValue.call(input, text);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+
+  act(() => {
+    form.dispatchEvent(
+      new Event("submit", { bubbles: true, cancelable: true }),
+    );
+  });
+}
+
 afterEach(() => {
   while (activeRoots.length > 0) {
     const { root, container } = activeRoots.pop();
@@ -77,6 +119,7 @@ afterEach(() => {
     });
     container.remove();
   }
+  vi.useRealTimers();
   delete window.__ENABLE_HOST_API__;
   vi.unstubAllGlobals();
 });
@@ -132,6 +175,31 @@ describe("BrainInspectorDrawer", () => {
     });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it("renders empty retrievedDocs state and non-finite latency fallback cleanly", () => {
+    const { container } = mountElement(
+      <BrainInspectorDrawer
+        open={true}
+        trace={{
+          route: "Local BM25",
+          latencyMs: Number.NaN,
+          activeCheckpoint: null,
+          retrievedDocs: [],
+          toolCall: null,
+        }}
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(container.textContent).toContain("Retrieved Context (0)");
+    expect(container.textContent).toContain(
+      "No matching corpus snippets retrieved for this turn.",
+    );
+    expect(container.textContent).toContain("Overview / Freeform query");
+    expect(container.textContent).toContain("Direct reply (no UI tool dispatched)");
+    expect(container.textContent).toContain("—");
+    expect(container.querySelectorAll('[role="progressbar"]').length).toBe(0);
+  });
 });
 
 describe("IPhoneChatWindow Brain toggle button", () => {
@@ -173,7 +241,7 @@ describe("IPhoneChatWindow Brain toggle button", () => {
   });
 });
 
-describe("AlterEgoApp Brain drawer, Esc handling, and SSE streaming fallback", () => {
+describe("AlterEgoApp Brain drawer, Esc guard, checkpoint trace, and SSE turn guards", () => {
   it("toggles BrainInspectorDrawer from iPhone header and closes it on Escape", () => {
     stubMatchMedia();
     const { container } = mountElement(
@@ -202,24 +270,61 @@ describe("AlterEgoApp Brain drawer, Esc handling, and SSE streaming fallback", (
     expect(container.querySelector(".ae-brain-drawer")).toBeNull();
   });
 
-  it("streams partial tokens to callout and overwrites with authoritative fallback reply plus trace", async () => {
+  it("keeps BrainInspectorDrawer open when Escape closes CaseStudy first, then closes drawer on next Escape", async () => {
     stubMatchMedia();
-    window.__ENABLE_HOST_API__ = true;
+    const { container } = mountElement(
+      <AlterEgoApp onSwitchToClassic={vi.fn()} />,
+    );
 
-    let streamController;
-    const encoder = new TextEncoder();
-    const sseBody = new ReadableStream({
-      start(controller) {
-        streamController = controller;
-      },
+    const brainBtn = container.querySelector(
+      'button[aria-label="Inspect AI brain"]',
+    );
+    act(() => {
+      brainBtn.click();
+    });
+    expect(container.querySelector(".ae-brain-drawer")).not.toBeNull();
+
+    submitChatMessage(container, "Open DualWield case study");
+
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 80));
     });
 
+    // CaseStudy modal mounts lazily with Close button aria-label="Close"
+    expect(container.querySelector('button[aria-label="Close"]')).not.toBeNull();
+    expect(container.querySelector(".ae-brain-drawer")).not.toBeNull();
+
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+
+    expect(container.querySelector('button[aria-label="Close"]')).toBeNull();
+    expect(container.querySelector(".ae-brain-drawer")).not.toBeNull();
+
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    });
+    expect(container.querySelector(".ae-brain-drawer")).toBeNull();
+  });
+
+  it("updates latestTrace in BrainInspectorDrawer on narrateCheckpoint viewport dwell", async () => {
+    stubMatchMedia();
+    vi.useFakeTimers();
+
+    let observerCallback = null;
+    const observed = new Set();
     vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({
-        ok: true,
-        headers: new Headers({ "content-type": "text/event-stream" }),
-        body: sseBody,
+      "IntersectionObserver",
+      vi.fn().mockImplementation(function MockIntersectionObserver(cb) {
+        observerCallback = cb;
+        return {
+          observe: (el) => observed.add(el),
+          unobserve: (el) => observed.delete(el),
+          disconnect: () => observed.clear(),
+        };
       }),
     );
 
@@ -227,32 +332,77 @@ describe("AlterEgoApp Brain drawer, Esc handling, and SSE streaming fallback", (
       <AlterEgoApp onSwitchToClassic={vi.fn()} />,
     );
 
-    const input = container.querySelector('input[aria-label="Message Rahman"]');
-    const form = container.querySelector("form.ae-iphone-inputbar");
-    expect(input).not.toBeNull();
-    expect(form).not.toBeNull();
-
-    const setInputValue = Object.getOwnPropertyDescriptor(
-      window.HTMLInputElement.prototype,
-      "value",
-    ).set;
+    const workNavBtn = [...container.querySelectorAll(".ae-nav-btn")].find(
+      (btn) => btn.textContent?.trim() === "Work",
+    );
+    expect(workNavBtn).toBeDefined();
 
     act(() => {
-      setInputValue.call(input, "Tell me about DualWield");
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-
-    act(() => {
-      form.dispatchEvent(
-        new Event("submit", { bubbles: true, cancelable: true }),
-      );
+      workNavBtn.click();
     });
 
     await act(async () => {
+      await vi.advanceTimersByTimeAsync(200);
+    });
+
+    const dualWieldCard = container.querySelector(
+      '[data-checkpoint="proj-dualwield"]',
+    );
+    expect(dualWieldCard).not.toBeNull();
+    expect(observed.has(dualWieldCard)).toBe(true);
+
+    act(() => {
+      observerCallback([
+        {
+          target: dualWieldCard,
+          isIntersecting: true,
+          intersectionRatio: 0.9,
+        },
+      ]);
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1600);
       await Promise.resolve();
-      streamController.enqueue(
-        encoder.encode('data: {"token":"Streaming partial "}\n\n'),
-      );
+    });
+
+    const brainBtn = container.querySelector(
+      'button[aria-label="Inspect AI brain"]',
+    );
+    act(() => {
+      brainBtn.click();
+    });
+
+    const drawer = container.querySelector(".ae-brain-drawer");
+    expect(drawer).not.toBeNull();
+    expect(drawer.textContent).toContain("Local BM25");
+    expect(drawer.textContent).toContain("DualWield");
+    expect(drawer.textContent).toContain("checkpoint");
+  });
+
+  it("streams partial tokens to callout and overwrites with authoritative fallback reply plus trace", async () => {
+    stubMatchMedia();
+    window.__ENABLE_HOST_API__ = true;
+
+    const sse = createControllableSseStream();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        headers: new Headers({ "content-type": "text/event-stream" }),
+        body: sse.body,
+      }),
+    );
+
+    const { container } = mountElement(
+      <AlterEgoApp onSwitchToClassic={vi.fn()} />,
+    );
+
+    submitChatMessage(container, "Tell me about DualWield");
+
+    await act(async () => {
+      await Promise.resolve();
+      sse.push('data: {"token":"Streaming partial "}\n\n');
       await new Promise((r) => setTimeout(r, 20));
     });
 
@@ -261,7 +411,7 @@ describe("AlterEgoApp Brain drawer, Esc handling, and SSE streaming fallback", (
 
     await act(async () => {
       // Close stream without { done: true } to force fallback to local authoritative reply
-      streamController.close();
+      sse.close();
       await new Promise((r) => setTimeout(r, 40));
     });
 
@@ -280,5 +430,84 @@ describe("AlterEgoApp Brain drawer, Esc handling, and SSE streaming fallback", (
     expect(drawer).not.toBeNull();
     expect(drawer.textContent).toContain("Local BM25");
     expect(drawer.textContent).toContain("DualWield");
+  });
+
+  it("ignores stale onToken updates and superseded turn completions during concurrent SSE turns", async () => {
+    stubMatchMedia();
+    window.__ENABLE_HOST_API__ = true;
+
+    const sse1 = createControllableSseStream();
+    const sse2 = createControllableSseStream();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        headers: new Headers({ "content-type": "text/event-stream" }),
+        body: sse1.body,
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        headers: new Headers({ "content-type": "text/event-stream" }),
+        body: sse2.body,
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { container } = mountElement(
+      <AlterEgoApp onSwitchToClassic={vi.fn()} />,
+    );
+
+    submitChatMessage(container, "Tell me about DualWield");
+
+    await act(async () => {
+      await Promise.resolve();
+      sse1.push('data: {"token":"Stale turn 1 "}\n\n');
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(container.querySelector(".ae-callout-text")?.textContent).toBe(
+      "Stale turn 1 ",
+    );
+
+    // Supersede turn 1 while sse1 is still streaming
+    submitChatMessage(container, "Tell me about ImmersEstate");
+
+    await act(async () => {
+      await Promise.resolve();
+      sse1.push('data: {"token":"Late stale token "}\n\n');
+      sse1.close();
+      await new Promise((r) => setTimeout(r, 40));
+    });
+
+    // Late turn 1 tokens and fallback completion must not overwrite turn 2 state
+    const calloutAfterStale = container.querySelector(".ae-callout-text");
+    expect(calloutAfterStale?.textContent || "").not.toContain(
+      "Late stale token",
+    );
+    expect(calloutAfterStale?.textContent || "").not.toContain("DualWield");
+
+    await act(async () => {
+      sse2.push('data: {"token":"ImmersEstate live "}\n\n');
+      sse2.push(
+        'data: {"done":true,"ok":true,"provider":"gemini","reply":"ImmersEstate live final reply.","action":{"type":"none"}}\n\n',
+      );
+      sse2.close();
+      await new Promise((r) => setTimeout(r, 40));
+    });
+
+    expect(container.querySelector(".ae-callout-text")?.textContent).toBe(
+      "ImmersEstate live final reply.",
+    );
+
+    const brainBtn = container.querySelector(
+      'button[aria-label="Inspect AI brain"]',
+    );
+    act(() => {
+      brainBtn.click();
+    });
+
+    const drawer = container.querySelector(".ae-brain-drawer");
+    expect(drawer).not.toBeNull();
+    expect(drawer.textContent).toContain("Gemini Live");
+    expect(drawer.textContent).toContain("ImmersEstate");
+    expect(drawer.textContent).not.toContain("DualWield");
   });
 });
