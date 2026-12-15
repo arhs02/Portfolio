@@ -3,9 +3,9 @@ import { useEffect, useRef, useState } from "react";
 /*
   Peaceful Minute-ASCII Salar de Uyuni — GPU-accelerated color ASCII horizon.
 
-  Evaluates a meditative mirror-horizon salt flat (drifting cloud banks, soft
-  horizon bloom, whisper-faint Andean ridge, glass-like shallow-rippled water
-  reflection, crystalline salt-polygon seams, and Dawn -> Day -> Dusk light)
+  Evaluates a seamless mirror-horizon salt flat (drifting cloud banks, soft
+  atmospheric horizon mist dissolve, glass-like shallow-rippled reflection,
+  faint crystalline salt-polygon seams, and Dawn -> Day -> Dusk lighting)
   quantized to crisp minute monospace glyphs in a single WebGL pass.
 */
 
@@ -141,10 +141,11 @@ void evalSky(
   vec3 cloudLit = mix(vec3(1.0, 0.99, 0.97), hor, 0.35);
   col = mix(col, cloudLit, c * 0.62);
 
-  // Warm solar horizon bloom & soft center-corridor sun glow
-  col += hor * 0.28 * exp(-hh * 11.5);
-  float sunCorridor = exp(-pow((uvx - 0.52) / 0.24, 2.0)) * exp(-hh * 6.5);
-  col += mix(hor, vec3(1.0, 0.98, 0.92), 0.45) * sunCorridor * 0.16;
+  // Gentle atmospheric horizon glow with soft roll-off so highlights never clip flat
+  col += hor * 0.14 * exp(-hh * 6.5);
+  float sunCorridor = exp(-pow((uvx - 0.52) / 0.24, 2.0)) * exp(-hh * 4.5);
+  col += mix(hor, vec3(1.0, 0.98, 0.92), 0.45) * sunCorridor * 0.08;
+  col = col / (1.0 + col * 0.14);
 
   // Airy sky density rising smoothly inside sunlit cloud billows
   float skyBase = mix(0.28, 0.14, hh);
@@ -161,7 +162,7 @@ void main() {
   vec2 p = vec2((uv.x - 0.5) * aspect, uv.y);
   float time = uReduced > 0.5 ? 120.0 : uTime;
 
-  const float HORIZON = 0.51;
+  const float HORIZON = 0.50;
 
   vec3 zen, mid, hor;
   uyuniPalette(uSeason, zen, mid, hor);
@@ -172,14 +173,6 @@ void main() {
   if (uv.y >= HORIZON) {
     float h = (uv.y - HORIZON) / (1.0 - HORIZON);
     evalSky(h, p, uv.x, zen, mid, hor, time, col, glyphDensity);
-
-    // Whisper-faint distant Andean ridge along the horizon
-    float ridgeH = HORIZON + 0.012 + 0.014 * fbm(vec2(uv.x * 5.5, 1.4));
-    if (uv.y < ridgeH) {
-      vec3 ridgeCol = mix(mid * 0.62, hor * 0.85, 0.45);
-      col = mix(col, ridgeCol, 0.28);
-      glyphDensity = mix(glyphDensity, 0.44, 0.35);
-    }
   } else {
     float d = (HORIZON - uv.y) / HORIZON;
 
@@ -193,54 +186,52 @@ void main() {
     float skyDensity;
     evalSky(max(h, 0.0), pr, uv.x + warp * 0.4, zen, mid, hor, time, col, skyDensity);
 
-    // Whisper-faint mirrored ridge close to the waterline
-    float mRidgeH = 0.025 + 0.028 * fbm(vec2((uv.x + warp * 0.4) * 5.5, 1.4));
-    if (max(h, 0.0) < mRidgeH) {
-      vec3 mRidgeCol = mix(mid * 0.62, hor * 0.85, 0.45);
-      col = mix(col, mRidgeCol, 0.22);
-    }
-
-    // Subtle reflection attenuation & gentle near-field desaturation
-    col *= 0.93 - d * 0.11;
-    col = mix(col, vec3(dot(col, vec3(0.299, 0.587, 0.114))), d * 0.14);
+    // Continuous reflection attenuation starting seamlessly at 1.0 along HORIZON
+    col *= 1.0 - smoothstep(0.0, 0.90, d) * 0.17;
+    col = mix(col, vec3(dot(col, vec3(0.299, 0.587, 0.114))), smoothstep(0.05, 0.95, d) * 0.15);
 
     // Faint crystalline salt-polygon seams in near field
     vec2 sp = vec2(p.x * 6.8, d * 8.5);
     float seam = abs(fbm(sp) - 0.5);
     seam = 1.0 - smoothstep(0.0, 0.05, seam);
     float seamMask = seam * smoothstep(0.24, 0.95, d);
-    col = mix(col, col * 1.06 + 0.025, seamMask * 0.38);
+    col = mix(col, col * 1.05 + 0.02, seamMask * 0.36);
 
-    // Horizontal water texture modulated by shallow ripples & mirrored clouds
-    float rippleDensity = clamp(0.32 + rip * 0.24 + (skyDensity - 0.24) * 0.55, 0.24, 0.54);
-    glyphDensity = mix(rippleDensity, 0.58, seamMask * 0.45);
+    // Subtle continuous horizontal liquid ripple sheen (no isolated confetti blocks)
+    float sheenWave = sin(d * 52.0 - time * 0.9 + rip * 14.0) * 0.5 + 0.5;
+    float sheen = smoothstep(0.58, 0.92, sheenWave) *
+      smoothstep(0.08, 0.65, d) *
+      exp(-pow((uv.x - 0.50) / 0.34, 2.0));
+    col += mix(hor, vec3(0.95), 0.3) * sheen * 0.055;
 
-    // Subtle slow water sparkles within central sunlit reflection path
-    float glintBand = exp(-pow((uv.x - 0.52) / 0.22, 2.0));
-    float spNoise = hash(cellIdx + floor(time * 1.4));
-    if (spNoise > 0.985 && glintBand > 0.22) {
-      col = mix(col, mix(hor, vec3(1.0), 0.72), 0.78);
-      glyphDensity = 0.72;
-    }
+    // Feather glyph density seamlessly from sky into horizontal ripple texture
+    float rippleDensity = clamp(0.30 + rip * 0.22 + (skyDensity - 0.24) * 0.52, 0.22, 0.52);
+    float baseWaterDensity = mix(skyDensity, rippleDensity, smoothstep(0.0, 0.22, d));
+    glyphDensity = mix(baseWaterDensity, 0.56, seamMask * 0.42);
+    glyphDensity = mix(glyphDensity, 0.48, sheen * 0.35);
   }
 
-  // Radiant horizon waterline glow
-  float line = 1.0 - smoothstep(0.0, 0.010, abs(uv.y - HORIZON));
-  col = mix(col, mix(hor, vec3(1.0), 0.50), line * 0.62);
-  glyphDensity = mix(glyphDensity, 0.56, line * 0.75);
+  // Wide velvety atmospheric mist dissolve across the horizon seam
+  float mistBand = exp(-pow((uv.y - HORIZON) / 0.055, 2.0));
+  vec3 mistCol = mix(hor, mid, 0.18);
+  col = mix(col, mistCol, mistBand * 0.34);
+
+  float horizonSheen = exp(-pow((uv.y - HORIZON) / 0.014, 2.0));
+  col = mix(col, mix(hor, vec3(0.96), 0.35), horizonSheen * 0.10);
+  glyphDensity = mix(glyphDensity, 0.26, mistBand * 0.45);
 
   // Ordered 2x2 Bayer dither & sharpened atlas lookup
-  float dither = bayer2(cellIdx) * 0.035;
+  float dither = bayer2(cellIdx) * 0.055;
   float glyphIdx = floor(clamp(glyphDensity + dither, 0.0, 0.999) * 15.99);
   vec2 atlasUv = vec2((glyphIdx + cellUv.x) / 16.0, cellUv.y);
   float glyphAlpha = smoothstep(0.16, 0.84, texture2D(uAtlas, atlasUv).r);
 
-  // Calm illuminated cell composite preserving crisp minute ASCII texture
+  // Calm illuminated cell composite without clipping highlights
   float lum = dot(col, vec3(0.299, 0.587, 0.114));
-  vec3 cellBg = col * mix(0.66, 0.82, clamp(lum, 0.0, 1.0));
-  vec3 darkInk = col * 0.54;
-  vec3 lightInk = clamp(col * 1.16 + vec3(0.05), 0.0, 1.0);
-  vec3 glyphInk = mix(darkInk, lightInk, smoothstep(0.22, 0.72, glyphDensity));
+  vec3 cellBg = col * mix(0.72, 0.85, clamp(lum, 0.0, 1.0));
+  vec3 darkInk = col * 0.56;
+  vec3 lightInk = min(col * 1.12 + vec3(0.03), vec3(0.95));
+  vec3 glyphInk = mix(darkInk, lightInk, smoothstep(0.24, 0.72, glyphDensity));
   vec3 finalCol = mix(cellBg, glyphInk, glyphAlpha);
 
   // Gentle cinematic falloff at frame edges
