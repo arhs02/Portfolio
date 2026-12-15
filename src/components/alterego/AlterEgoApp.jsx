@@ -14,8 +14,7 @@ import JarvisHeadCanvas from "./JarvisHeadCanvas.jsx";
 import IPhoneChatWindow from "./IPhoneChatWindow.jsx";
 import DynamicStage from "./DynamicStage.jsx";
 import SpeechCalloutCloud from "./SpeechCalloutCloud.jsx";
-import UyuniScene from "../UyuniScene.jsx";
-import HeroClouds from "./HeroClouds.jsx";
+import AsciiLakesideScene from "../AsciiLakesideScene.jsx";
 import { askAlterEgo, narrateCheckpoint } from "../../ai/alterEgoAgent.js";
 import { VisemeController } from "../../ai/visemeDriver.js";
 import {
@@ -52,14 +51,12 @@ const QUICK_PROMPTS = [
   "Resume",
 ];
 
-const VIEW_SCENE_PROGRESS = {
-  hero: 0.06,
-  spotlight: 0.36,
-  projects: 0.42,
-  experience: 0.58,
-  resume: 0.72,
-  skills: 0.84,
-  contact: 0.96,
+const SEASON_CYCLE = ["auto", "summer", "autumn", "winter"];
+const SEASON_LABELS = {
+  auto: "Season · Auto",
+  summer: "Summer",
+  autumn: "Autumn",
+  winter: "Winter",
 };
 
 function nowTimeLabel() {
@@ -86,6 +83,7 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
   const [guidedTourActive, setGuidedTourActive] = useState(false);
   const [guidedTourPaused, setGuidedTourPaused] = useState(false);
   const [guidedTourIndex, setGuidedTourIndex] = useState(0);
+  const [seasonMode, setSeasonMode] = useState("auto");
   const [prefersReduced, setPrefersReduced] = useState(false);
   const [activeCheckpointTitle, setActiveCheckpointTitle] = useState("Overview");
   const [callout, setCallout] = useState({
@@ -670,13 +668,18 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
   }, []);
 
   const docked = activeView !== "hero";
-  const sceneProgress = VIEW_SCENE_PROGRESS[activeView] ?? 0.35;
+
+  const cycleSeason = () => {
+    setSeasonMode((prev) => {
+      const idx = SEASON_CYCLE.indexOf(prev);
+      return SEASON_CYCLE[(idx + 1) % SEASON_CYCLE.length];
+    });
+  };
 
   return (
     <div ref={rootRef} className="ae-root">
-      {/* Live Salar de Uyuni mirror-horizon shader & drifting nimbus clouds */}
-      <UyuniScene reduced={prefersReduced} progress={sceneProgress} />
-      <HeroClouds visible={!docked} />
+      {/* Live GPU-accelerated seasonal ASCII art lakeside background */}
+      <AsciiLakesideScene reduced={prefersReduced} season={seasonMode} />
 
       {/* Editorial Top Bar */}
       <header className="ae-topbar">
@@ -786,6 +789,15 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
               </span>
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={cycleSeason}
+            className="ae-season-pill hidden md:inline-flex"
+            title="Cycle ASCII background season (Auto, Summer, Autumn, Winter)"
+          >
+            {SEASON_LABELS[seasonMode]}
+          </button>
 
           <button
             type="button"

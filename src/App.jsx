@@ -8,7 +8,7 @@ import {
   Suspense,
 } from "react";
 import { FaGithub, FaLinkedin, FaEnvelope } from "react-icons/fa";
-import UyuniScene from "./components/UyuniScene.jsx";
+import AsciiLakesideScene from "./components/AsciiLakesideScene.jsx";
 const ProjectCardLazy = lazy(() => import("./components/ProjectCard.jsx"));
 const CaseStudyLazy = lazy(() => import("./components/CaseStudy.jsx"));
 const ResumeSectionLazy = lazy(() => import("./components/ResumeSection.jsx"));
@@ -227,7 +227,7 @@ function ClassicApp({ onSwitchToAlterEgo }) {
 
   return (
     <div className="relative min-h-screen">
-      <UyuniScene reduced={prefersReduced} />
+      <AsciiLakesideScene reduced={prefersReduced} />
 
       <div className="relative z-20">
         {sections.map((section) => (

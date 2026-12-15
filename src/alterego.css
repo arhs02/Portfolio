@@ -13,6 +13,34 @@
   -webkit-font-smoothing: antialiased;
 }
 
+.ae-ascii-fallback {
+  background: linear-gradient(
+    to bottom,
+    #1c343d 0%,
+    #2f5b5f 44%,
+    #143537 72%,
+    #122618 100%
+  );
+}
+
+.ae-season-pill {
+  align-items: center;
+  padding: 0.42rem 0.8rem;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(20, 20, 19, 0.14);
+  font-size: 11px;
+  font-weight: 500;
+  color: #44403c;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.ae-season-pill:hover {
+  border-color: rgba(138, 106, 63, 0.5);
+  color: #141413;
+}
+
 .ae-hero-clouds {
   position: fixed;
   inset: 0;
@@ -654,16 +682,24 @@
 }
 
 .ae-stage h2 {
-  text-shadow: 0 1px 18px rgba(251, 250, 247, 0.82);
+  display: table;
+  margin-top: 0.35rem;
+  padding: 0.18rem 0.75rem 0.25rem;
+  border-radius: 12px;
+  background: rgba(251, 250, 247, 0.88);
+  backdrop-filter: blur(14px);
 }
 
 .ae-section-kicker {
+  display: inline-block;
+  padding: 0.18rem 0.65rem;
+  border-radius: 9999px;
+  background: rgba(251, 250, 247, 0.88);
   font-size: 0.68rem;
   font-weight: 600;
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: #7c582b;
-  text-shadow: 0 1px 12px rgba(251, 250, 247, 0.9);
 }
 
 .ae-paper-panel,
