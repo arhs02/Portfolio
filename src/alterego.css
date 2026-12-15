@@ -16,10 +16,10 @@
 .ae-ascii-fallback {
   background: linear-gradient(
     to bottom,
-    #1c343d 0%,
-    #2f5b5f 44%,
-    #143537 72%,
-    #122618 100%
+    #3d5278 0%,
+    #8fa8c4 48%,
+    #dce5ec 52%,
+    #556b86 100%
   );
 }
 
@@ -176,7 +176,7 @@
 }
 
 .ae-main--stage {
-  padding: 5.75rem 1.25rem 8rem;
+  padding: 6.25rem 1.25rem 8rem;
 }
 
 @media (min-width: 1024px) {
@@ -185,7 +185,7 @@
     padding-right: 405px;
   }
   .ae-main--stage {
-    padding: 5.75rem 415px 6.5rem 17.75rem;
+    padding: 6.25rem 415px 6.5rem 17.75rem;
   }
 }
 

@@ -51,12 +51,12 @@ const QUICK_PROMPTS = [
   "Resume",
 ];
 
-const SEASON_CYCLE = ["auto", "summer", "autumn", "winter"];
+const SEASON_CYCLE = ["auto", "dawn", "day", "dusk"];
 const SEASON_LABELS = {
-  auto: "Season · Auto",
-  summer: "Summer",
-  autumn: "Autumn",
-  winter: "Winter",
+  auto: "Light · Auto",
+  dawn: "Dawn",
+  day: "Day",
+  dusk: "Dusk",
 };
 
 function nowTimeLabel() {
@@ -794,7 +794,7 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
             type="button"
             onClick={cycleSeason}
             className="ae-season-pill hidden md:inline-flex"
-            title="Cycle ASCII background season (Auto, Summer, Autumn, Winter)"
+            title="Cycle Uyuni ASCII light (Auto, Dawn, Day, Dusk)"
           >
             {SEASON_LABELS[seasonMode]}
           </button>
