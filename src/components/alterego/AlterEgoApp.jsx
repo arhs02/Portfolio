@@ -7,6 +7,7 @@ import {
   FiCompass,
   FiPause,
   FiPlay,
+  FiSearch,
   FiSquare,
   FiX,
 } from "react-icons/fi";
@@ -15,6 +16,7 @@ import IPhoneChatWindow from "./IPhoneChatWindow.jsx";
 import DynamicStage from "./DynamicStage.jsx";
 import SpeechCalloutCloud from "./SpeechCalloutCloud.jsx";
 import BrainInspectorDrawer from "./BrainInspectorDrawer.jsx";
+import CommandPalette from "./CommandPalette.jsx";
 import AsciiLakesideScene from "../AsciiLakesideScene.jsx";
 import { askAlterEgo, narrateCheckpoint } from "../../ai/alterEgoAgent.js";
 import { VisemeController } from "../../ai/visemeDriver.js";
@@ -28,7 +30,9 @@ import {
   GUIDED_TOUR_STOPS,
   getCheckpointById,
   getCheckpointForProject,
+  projectCheckpointId,
 } from "../../ai/checkpoints.js";
+import experience from "../../data/experience.js";
 import projects from "../../data/projects.js";
 import "../../alterego.css";
 
@@ -81,6 +85,7 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
   const [interimTranscript, setInterimTranscript] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [brainOpen, setBrainOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
   const [latestTrace, setLatestTrace] = useState(null);
   const [liveGuideEnabled, setLiveGuideEnabled] = useState(true);
   const [guidedTourActive, setGuidedTourActive] = useState(false);
@@ -162,16 +167,64 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
     geminiKeyRef.current = geminiKey;
   }, [geminiKey]);
 
+  const triggerCommandPalette = useCallback(
+    (forceOpen = false) => {
+      // Ignore when an unmanaged modal dialog (e.g. ExperienceDetailModal) is active
+      if (
+        !openCaseStudy &&
+        document.querySelector(
+          '[role="dialog"][aria-modal="true"]:not(.ae-cmd-dialog)',
+        )
+      ) {
+        return;
+      }
+      const next = forceOpen ? true : !commandOpen;
+      if (next && openCaseStudy) {
+        setOpenCaseStudy(null);
+      }
+      setCommandOpen(next);
+    },
+    [commandOpen, openCaseStudy],
+  );
+
   useEffect(() => {
-    if (!brainOpen) return;
-    const handleEsc = (e) => {
-      if (e.key === "Escape" && !openCaseStudy) {
-        setBrainOpen(false);
+    const handleGlobalKeyDown = (e) => {
+      if (e.isComposing || e.nativeEvent?.isComposing || e.keyCode === 229) {
+        return;
+      }
+
+      if (
+        (e.metaKey || e.ctrlKey) &&
+        !e.altKey &&
+        e.key.toLowerCase() === "k"
+      ) {
+        e.preventDefault();
+        triggerCommandPalette(false);
+        return;
+      }
+
+      if (e.key === "Escape") {
+        if (openCaseStudy) {
+          setOpenCaseStudy(null);
+          return;
+        }
+        if (commandOpen) {
+          setCommandOpen(false);
+          return;
+        }
+        if (brainOpen) {
+          setBrainOpen(false);
+          return;
+        }
+        if (settingsOpen) {
+          setSettingsOpen(false);
+        }
       }
     };
-    document.addEventListener("keydown", handleEsc);
-    return () => document.removeEventListener("keydown", handleEsc);
-  }, [brainOpen, openCaseStudy]);
+
+    document.addEventListener("keydown", handleGlobalKeyDown);
+    return () => document.removeEventListener("keydown", handleGlobalKeyDown);
+  }, [openCaseStudy, commandOpen, brainOpen, settingsOpen, triggerCommandPalette]);
 
   const clearTimers = useCallback(() => {
     if (calloutTimerRef.current) {
@@ -521,6 +574,140 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
     runTourStep(0);
   }, [clearTimers, runTourStep]);
 
+  const commandItems = useMemo(
+    () => [
+      {
+        id: "action-tour",
+        group: "Actions",
+        label: "Start 60s Guided Tour",
+        subtitle: "Narrated walkthrough across roles, projects, and resume",
+        keywords: ["tour", "guided", "60s", "walkthrough"],
+        badge: "Tour",
+        action: { type: "tour" },
+      },
+      {
+        id: "action-brain",
+        group: "Actions",
+        label: "Inspect AI Brain",
+        subtitle: "Open glass-box RAG retrieval & tool-call telemetry",
+        keywords: ["brain", "rag", "bm25", "trace", "inspector", "ai"],
+        badge: "Telemetry",
+        action: { type: "brain" },
+      },
+      {
+        id: "action-classic",
+        group: "Actions",
+        label: "Switch to Classic View",
+        subtitle: "Return to the editorial scroll portfolio",
+        keywords: ["classic", "scroll", "mode"],
+        badge: "Mode",
+        action: { type: "classic" },
+      },
+      ...NAV_ITEMS.map((item) => ({
+        id: `view-${item.id}`,
+        group: "Views",
+        label: item.label,
+        subtitle: `Jump to ${item.label} section`,
+        keywords: [item.id, item.label, "section", "navigate"],
+        badge: "Section",
+        action: { type: "view", view: item.id },
+      })),
+      ...experience.map((role) => ({
+        id: `exp-${role.id}`,
+        group: "Experience",
+        label: role.company,
+        subtitle: `${role.role} · ${role.stints[0]?.period || ""} · ${role.location}`,
+        keywords: [
+          role.company,
+          role.role,
+          role.project || "",
+          role.location,
+          ...(role.stack || []),
+        ],
+        badge: "Role",
+        action: { type: "experience", role },
+      })),
+      ...projects.map((proj) => ({
+        id: projectCheckpointId(proj.title),
+        group: "Projects",
+        label: proj.title,
+        subtitle: `${proj.year} · ${proj.status} · ${(proj.tech || []).slice(0, 3).join(", ")}`,
+        keywords: [
+          proj.title,
+          proj.status,
+          String(proj.year),
+          ...(proj.tech || []),
+          proj.description,
+        ],
+        badge: "Case study",
+        action: { type: "project", project: proj },
+      })),
+      ...SEASON_CYCLE.map((mode) => ({
+        id: `light-${mode}`,
+        group: "Lighting",
+        label: mode === "auto" ? "Light · Auto" : `Light · ${SEASON_LABELS[mode]}`,
+        subtitle: "Switch Uyuni ASCII sky & 3D bust rim lighting",
+        keywords: ["light", "uyuni", "sky", "theme", mode, SEASON_LABELS[mode]],
+        badge: "Uyuni",
+        action: { type: "light", mode },
+      })),
+    ],
+    [],
+  );
+
+  const handleCommandSelect = useCallback(
+    (item) => {
+      setCommandOpen(false);
+      const act = item?.action;
+      if (!act) return;
+
+      if (act.type === "tour") {
+        startGuidedTour();
+        return;
+      }
+      if (act.type === "brain") {
+        setSettingsOpen(false);
+        setBrainOpen(true);
+        return;
+      }
+      if (act.type === "classic") {
+        stopGuidedTour();
+        onSwitchToClassic();
+        return;
+      }
+      if (act.type === "view") {
+        stopGuidedTour();
+        handleUiAction({ view: act.view });
+        return;
+      }
+      if (act.type === "project") {
+        stopGuidedTour();
+        handleUiAction({
+          view: "spotlight",
+          spotlightType: "projects",
+          titles: [act.project.title],
+          highlightCheckpointId: projectCheckpointId(act.project.title),
+          openCaseStudyTitle: act.project.title,
+        });
+        return;
+      }
+      if (act.type === "experience") {
+        stopGuidedTour();
+        handleUiAction({
+          view: "spotlight",
+          spotlightType: "experience",
+          companyId: act.role.id,
+          highlightCheckpointId: `exp-${act.role.id}`,
+        });
+        return;
+      }
+      if (act.type === "light") {
+        setSeasonMode(act.mode);
+      }
+    },
+    [handleUiAction, onSwitchToClassic, startGuidedTour, stopGuidedTour],
+  );
+
   const togglePauseTour = useCallback(() => {
     if (!guidedTourActiveRef.current) return;
     if (guidedTourPausedRef.current) {
@@ -799,6 +986,17 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
         </nav>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => triggerCommandPalette(true)}
+            className="ae-cmd-trigger"
+            aria-label="Open command palette"
+            title="Search & jump (⌘K)"
+          >
+            <FiSearch size={12} />
+            <kbd className="ae-cmd-kbd">⌘K</kbd>
+          </button>
+
           {guidedTourActive ? (
             <div className="ae-tour-controls" role="group" aria-label="Guided tour controls">
               <span className="ae-tour-step">
@@ -1087,10 +1285,19 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
         onClose={() => setBrainOpen(false)}
       />
 
+      <CommandPalette
+        open={commandOpen}
+        items={commandItems}
+        onSelect={handleCommandSelect}
+        onClose={() => setCommandOpen(false)}
+        closeOnEscape={false}
+      />
+
       <Suspense fallback={null}>
         <CaseStudyLazy
           project={openCaseStudy}
           onClose={() => setOpenCaseStudy(null)}
+          theme="dark"
         />
       </Suspense>
     </div>
