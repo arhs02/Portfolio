@@ -80,6 +80,8 @@
   align-items: center;
   gap: 0.6rem;
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .ae-nav {
@@ -1760,7 +1762,7 @@
 
 @media (max-width: 1023px) {
   .ae-main--stage {
-    padding-bottom: 8.5rem;
+    padding-bottom: 10.5rem;
   }
 }
 
@@ -1768,6 +1770,10 @@
   .ae-topbar {
     padding: 0.72rem 1rem;
     gap: 0.5rem;
+  }
+
+  .ae-topbar .ae-btn-secondary {
+    display: none;
   }
 
   .ae-brand span.font-serif {
@@ -1866,8 +1872,40 @@
 }
 
 @media (max-width: 479px) {
+  .ae-topbar {
+    padding: 0.65rem 0.75rem;
+    gap: 0.35rem;
+  }
+
+  .ae-brand span.font-serif {
+    font-size: 0.95rem;
+  }
+
+  .ae-topbar > div {
+    gap: 0.35rem;
+  }
+
   .ae-cmd-kbd {
     display: none;
+  }
+
+  .ae-tour-controls {
+    padding: 2px 4px 2px 7px;
+  }
+
+  .ae-tour-step {
+    font-size: 9.5px;
+    padding-right: 2px;
+  }
+
+  .ae-tour-btn {
+    width: 21px;
+    height: 21px;
+  }
+
+  .ae-mobile-menu-btn {
+    width: 32px;
+    height: 32px;
   }
 }
 

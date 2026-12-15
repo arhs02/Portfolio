@@ -154,6 +154,7 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
   const guidedTourIndexRef = useRef(0);
   const mutedRef = useRef(muted);
   const geminiKeyRef = useRef(geminiKey);
+  const liveGuideEnabledRef = useRef(liveGuideEnabled);
   const sendMessageRef = useRef(null);
   const turnSeqRef = useRef(0);
   const chatInFlightRef = useRef(false);
@@ -187,6 +188,10 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
   useEffect(() => {
     geminiKeyRef.current = geminiKey;
   }, [geminiKey]);
+
+  useEffect(() => {
+    liveGuideEnabledRef.current = liveGuideEnabled;
+  }, [liveGuideEnabled]);
 
   const triggerCommandPalette = useCallback(
     (forceOpen = false) => {
@@ -411,7 +416,8 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
         if (
           turnSeqRef.current !== turnId ||
           guidedTourActiveRef.current ||
-          chatInFlightRef.current
+          chatInFlightRef.current ||
+          !liveGuideEnabledRef.current
         ) {
           return;
         }
@@ -445,14 +451,12 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
     });
 
     tourDirectorRef.current = director;
-    director.setEnabled(liveGuideEnabled);
+    director.setEnabled(liveGuideEnabledRef.current);
     if (rootRef.current) {
       director.observe(rootRef.current);
     }
 
     return () => {
-      turnSeqRef.current += 1;
-      chatInFlightRef.current = false;
       director.disconnect();
       clearTimers();
       stopSpeechRef.current?.();
@@ -462,7 +466,15 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
         // Ignore cleanup errors
       }
     };
-  }, [clearTimers, liveGuideEnabled, speakAndDisplay]);
+  }, [clearTimers, speakAndDisplay]);
+
+  useEffect(
+    () => () => {
+      turnSeqRef.current += 1;
+      chatInFlightRef.current = false;
+    },
+    [],
+  );
 
   useEffect(() => {
     tourDirectorRef.current?.setEnabled(liveGuideEnabled);

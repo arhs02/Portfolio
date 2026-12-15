@@ -510,4 +510,83 @@ describe("AlterEgoApp Brain drawer, Esc guard, checkpoint trace, and SSE turn gu
     expect(drawer.textContent).toContain("ImmersEstate");
     expect(drawer.textContent).not.toContain("DualWield");
   });
+
+  it("does not cancel an in-flight SSE chat turn or strand thinking state when toggling Live Guide", async () => {
+    stubMatchMedia();
+    window.__ENABLE_HOST_API__ = true;
+
+    const sse = createControllableSseStream();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        headers: new Headers({ "content-type": "text/event-stream" }),
+        body: sse.body,
+      }),
+    );
+
+    const { container } = mountElement(
+      <AlterEgoApp onSwitchToClassic={vi.fn()} />,
+    );
+
+    submitChatMessage(container, "Tell me about DualWield");
+    expect(container.querySelector(".ae-island-label")?.textContent).toBe(
+      "Thinking",
+    );
+    expect(container.querySelector(".ae-typing")).not.toBeNull();
+
+    await act(async () => {
+      await Promise.resolve();
+      sse.push('data: {"token":"DualWield streams "}\n\n');
+      await new Promise((r) => setTimeout(r, 20));
+    });
+
+    expect(container.querySelector(".ae-callout-text")?.textContent).toBe(
+      "DualWield streams ",
+    );
+    expect(container.querySelector(".ae-island-label")?.textContent).toBe(
+      "Thinking",
+    );
+
+    // Toggle Live Guide off mid-turn while aiState is still "thinking"
+    const guideBtn = container.querySelector("button.ae-guide-pill");
+    expect(guideBtn).not.toBeNull();
+    expect(guideBtn.className).toContain("ae-guide-pill--on");
+    act(() => {
+      guideBtn.click();
+    });
+    expect(guideBtn.className).not.toContain("ae-guide-pill--on");
+
+    // Resolve the SSE stream and confirm reply, trace, and aiState complete cleanly
+    await act(async () => {
+      sse.push(
+        'data: {"done":true,"ok":true,"provider":"gemini","reply":"DualWield compares Claude and Gemini in parallel.","action":{"type":"none"}}\n\n',
+      );
+      sse.close();
+      await new Promise((r) => setTimeout(r, 40));
+    });
+
+    expect(container.querySelector(".ae-callout-text")?.textContent).toBe(
+      "DualWield compares Claude and Gemini in parallel.",
+    );
+    expect(container.querySelector(".ae-typing")).toBeNull();
+    expect(container.querySelector(".ae-island-label")?.textContent).not.toBe(
+      "Thinking",
+    );
+    expect(container.querySelector(".ae-iphone-messages")?.textContent).toContain(
+      "DualWield compares Claude and Gemini in parallel.",
+    );
+
+    const brainBtn = container.querySelector(
+      'button[aria-label="Inspect AI brain"]',
+    );
+    act(() => {
+      brainBtn.click();
+    });
+
+    const drawer = container.querySelector(".ae-brain-drawer");
+    expect(drawer).not.toBeNull();
+    expect(drawer.textContent).toContain("Gemini Live");
+    expect(drawer.textContent).toContain("DualWield");
+  });
 });
