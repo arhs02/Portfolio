@@ -71,6 +71,14 @@ function nowTimeLabel() {
   });
 }
 
+function hasUnmanagedModalOpen() {
+  return Boolean(
+    document.querySelector(
+      '[role="dialog"][aria-modal="true"]:not(.ae-cmd-dialog):not(.ae-case-study-dialog)',
+    ),
+  );
+}
+
 export default function AlterEgoApp({ onSwitchToClassic }) {
   const rootRef = useRef(null);
   const [activeView, setActiveView] = useState("hero");
@@ -170,12 +178,7 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
   const triggerCommandPalette = useCallback(
     (forceOpen = false) => {
       // Ignore when an unmanaged modal dialog (e.g. ExperienceDetailModal) is active
-      if (
-        !openCaseStudy &&
-        document.querySelector(
-          '[role="dialog"][aria-modal="true"]:not(.ae-cmd-dialog)',
-        )
-      ) {
+      if (hasUnmanagedModalOpen()) {
         return;
       }
       const next = forceOpen ? true : !commandOpen;
@@ -196,8 +199,12 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
       if (
         (e.metaKey || e.ctrlKey) &&
         !e.altKey &&
+        !e.shiftKey &&
         e.key.toLowerCase() === "k"
       ) {
+        if (hasUnmanagedModalOpen()) {
+          return;
+        }
         e.preventDefault();
         triggerCommandPalette(false);
         return;
@@ -210,6 +217,9 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
         }
         if (commandOpen) {
           setCommandOpen(false);
+          return;
+        }
+        if (hasUnmanagedModalOpen()) {
           return;
         }
         if (brainOpen) {
@@ -1298,6 +1308,7 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
           project={openCaseStudy}
           onClose={() => setOpenCaseStudy(null)}
           theme="dark"
+          closeOnEscape={false}
         />
       </Suspense>
     </div>

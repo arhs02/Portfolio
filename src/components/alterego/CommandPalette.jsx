@@ -66,6 +66,7 @@ export default function CommandPalette({
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation?.();
         onClose?.();
       }
     };
@@ -83,7 +84,7 @@ export default function CommandPalette({
     if (e.key === "ArrowDown") {
       if (!filteredItems.length) return;
       e.preventDefault();
-      setActiveIndex((prev) => (prev + 1) % filteredItems.length);
+      setActiveIndex((safeIndex + 1) % filteredItems.length);
       return;
     }
 
@@ -91,7 +92,7 @@ export default function CommandPalette({
       if (!filteredItems.length) return;
       e.preventDefault();
       setActiveIndex(
-        (prev) => (prev - 1 + filteredItems.length) % filteredItems.length,
+        (safeIndex - 1 + filteredItems.length) % filteredItems.length,
       );
       return;
     }
@@ -106,6 +107,7 @@ export default function CommandPalette({
     if (e.key === "Escape" && closeOnEscape) {
       e.preventDefault();
       e.stopPropagation();
+      e.stopImmediatePropagation?.();
       onClose?.();
     }
   };

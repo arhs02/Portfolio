@@ -1,4 +1,4 @@
-import React, { useEffect, useCallback } from "react";
+import React, { useEffect, useCallback, useRef } from "react";
 import { motion as Motion, AnimatePresence } from "framer-motion";
 import { FiX, FiExternalLink } from "react-icons/fi";
 import { FaGithub } from "react-icons/fa";
@@ -9,7 +9,7 @@ const THEME_STYLES = {
     backdrop:
       "fixed inset-0 z-50 bg-[rgba(38,48,60,0.55)] backdrop-blur-sm flex items-center justify-center p-4",
     dialog:
-      "relative w-full max-w-5xl max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] shadow-xl",
+      "ae-case-study-dialog relative w-full max-w-5xl max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] shadow-xl",
     statusOverlay:
       "absolute left-4 top-4 rounded-full bg-[var(--paper-veil)] px-2.5 py-1 text-xs font-medium text-[var(--ink)]",
     statusInline:
@@ -56,31 +56,52 @@ const THEME_STYLES = {
   },
 };
 
-export default function CaseStudy({ project, onClose, theme = "light" }) {
+function isTopModal(dialogEl) {
+  if (!dialogEl) return false;
+  if (document.querySelector(".ae-cmd-dialog")) return false;
+  const modals = [
+    ...document.querySelectorAll('[role="dialog"][aria-modal="true"]'),
+  ];
+  return modals.length === 0 || modals[modals.length - 1] === dialogEl;
+}
+
+export default function CaseStudy({
+  project,
+  onClose,
+  theme = "light",
+  closeOnEscape = true,
+}) {
   const isOpen = !!project;
   const resolvedTheme = theme === "dark" ? "dark" : "light";
   const styles = THEME_STYLES[resolvedTheme];
+  const dialogRef = useRef(null);
 
   const escHandler = useCallback(
     (e) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        onClose?.();
-      }
+      if (e.key !== "Escape") return;
+      if (!isTopModal(dialogRef.current)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation?.();
+      onClose?.();
     },
     [onClose],
   );
 
   useEffect(() => {
     if (!isOpen) return;
-    document.addEventListener("keydown", escHandler);
+    if (closeOnEscape) {
+      document.addEventListener("keydown", escHandler);
+    }
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
-      document.removeEventListener("keydown", escHandler);
+      if (closeOnEscape) {
+        document.removeEventListener("keydown", escHandler);
+      }
       document.body.style.overflow = prev;
     };
-  }, [isOpen, escHandler]);
+  }, [isOpen, closeOnEscape, escHandler]);
 
   if (!isOpen) return null;
 
@@ -124,6 +145,7 @@ export default function CaseStudy({ project, onClose, theme = "light" }) {
         }}
       >
         <Motion.div
+          ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-label={title}

@@ -123,6 +123,79 @@ describe("CaseStudy theme support", () => {
     });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it("does not close CaseStudy on Escape when CommandPalette sits above it, and stops immediate propagation when closing as top modal", () => {
+    const onCaseClose = vi.fn();
+    const onCmdClose = vi.fn();
+    const { root } = mountElement(
+      <>
+        <CaseStudy
+          project={dualWieldProj}
+          onClose={onCaseClose}
+          theme="dark"
+        />
+        <CommandPalette
+          open={true}
+          items={[{ id: "view-work", group: "Views", label: "Work" }]}
+          onSelect={vi.fn()}
+          onClose={onCmdClose}
+        />
+      </>,
+    );
+
+    // CommandPalette (.ae-cmd-dialog, z-55) is above CaseStudy (z-50): Esc closes CommandPalette only
+    act(() => {
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      );
+    });
+    expect(onCmdClose).toHaveBeenCalledTimes(1);
+    expect(onCaseClose).not.toHaveBeenCalled();
+
+    // Re-render with CommandPalette closed so CaseStudy is top modal
+    act(() => {
+      root.render(
+        <>
+          <CaseStudy
+            project={dualWieldProj}
+            onClose={onCaseClose}
+            theme="dark"
+          />
+          <CommandPalette
+            open={false}
+            items={[{ id: "view-work", group: "Views", label: "Work" }]}
+            onSelect={vi.fn()}
+            onClose={onCmdClose}
+          />
+        </>,
+      );
+    });
+
+    act(() => {
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      );
+    });
+    expect(onCaseClose).toHaveBeenCalledTimes(1);
+
+    // Verify CaseStudy stops immediate propagation so sibling Escape listeners do not fire simultaneously
+    const lateSibling = vi.fn();
+    const { container } = mountElement(
+      <CaseStudy project={dualWieldProj} onClose={vi.fn()} theme="dark" />,
+    );
+    document.addEventListener("keydown", lateSibling);
+    try {
+      expect(container.querySelector('[data-theme="dark"]')).not.toBeNull();
+      act(() => {
+        document.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+        );
+      });
+      expect(lateSibling).not.toHaveBeenCalled();
+    } finally {
+      document.removeEventListener("keydown", lateSibling);
+    }
+  });
 });
 
 describe("CommandPalette", () => {
@@ -240,7 +313,7 @@ describe("CommandPalette", () => {
 });
 
 describe("AlterEgoApp CommandPalette, Cmd/Ctrl+K shortcuts, and unified Escape stack", () => {
-  it("toggles CommandPalette via Topbar button and Cmd+K / Ctrl+K, ignoring isComposing", () => {
+  it("toggles CommandPalette via Topbar button and Cmd+K / Ctrl+K, ignoring isComposing and Shift+Cmd+K", async () => {
     stubMatchMedia();
     const { container } = mountElement(
       <AlterEgoApp onSwitchToClassic={vi.fn()} />,
@@ -252,13 +325,21 @@ describe("AlterEgoApp CommandPalette, Cmd/Ctrl+K shortcuts, and unified Escape s
     expect(triggerBtn).not.toBeNull();
     expect(triggerBtn.textContent).toContain("⌘K");
 
-    // Ignored when IME composition is active
+    // Ignored when IME composition or Shift modifier is active
     act(() => {
       document.dispatchEvent(
         new KeyboardEvent("keydown", {
           key: "k",
           metaKey: true,
           isComposing: true,
+          bubbles: true,
+        }),
+      );
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "k",
+          metaKey: true,
+          shiftKey: true,
           bubbles: true,
         }),
       );
@@ -295,10 +376,17 @@ describe("AlterEgoApp CommandPalette, Cmd/Ctrl+K shortcuts, and unified Escape s
     });
     expect(container.querySelector(".ae-cmd-dialog")).not.toBeNull();
 
-    // Close CommandPalette, open ExperienceDetailModal, and verify Cmd+K is ignored
+    // Close CommandPalette, open Brain drawer, then open ExperienceDetailModal:
+    // verify Cmd+K is ignored AND Escape does NOT dismiss Brain drawer or Settings behind ExperienceDetailModal
     act(() => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     });
+    const brainBtn = container.querySelector('button[aria-label="Inspect AI brain"]');
+    act(() => {
+      brainBtn.click();
+    });
+    expect(container.querySelector(".ae-brain-drawer")).not.toBeNull();
+
     const expNavBtn = [...container.querySelectorAll(".ae-nav-btn")].find(
       (btn) => btn.textContent?.trim() === "Experience",
     );
@@ -320,8 +408,30 @@ describe("AlterEgoApp CommandPalette, Cmd/Ctrl+K shortcuts, and unified Escape s
       document.dispatchEvent(
         new KeyboardEvent("keydown", { key: "k", metaKey: true, bubbles: true }),
       );
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      );
     });
     expect(container.querySelector(".ae-cmd-dialog")).toBeNull();
+    expect(container.querySelector(".ae-brain-drawer")).not.toBeNull();
+
+    // Also verify Settings popover stays open on Escape when ExperienceDetailModal is active
+    const settingsBtn = container.querySelector('button[aria-label="Model settings"]');
+    act(() => {
+      settingsBtn.click();
+    });
+    expect(container.querySelector(".ae-settings-popover")).not.toBeNull();
+    act(() => {
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      );
+    });
+    expect(container.querySelector(".ae-settings-popover")).not.toBeNull();
+
+    // Flush any lazy Suspense microtasks cleanly inside act
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 40));
+    });
   });
 
   it("executes projects (dark CaseStudy), experience, views, light modes, tour, and brain from CommandPalette", async () => {
@@ -353,9 +463,15 @@ describe("AlterEgoApp CommandPalette, Cmd/Ctrl+K shortcuts, and unified Escape s
     const seasonPill = container.querySelector(".ae-season-pill");
     expect(seasonPill?.textContent?.trim()).toBe("Dawn");
 
-    // 2. View ("Resume")
+    // 2. View ("Skills") and View ("Resume")
+    openAndSelect("Skills", "Skills");
+    expect(container.querySelector('[data-checkpoint="section-skills"]')).not.toBeNull();
+
     openAndSelect("Resume", "Resume");
     expect(container.querySelector('[data-checkpoint="section-resume"]')).not.toBeNull();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 80));
+    });
 
     // 3. Experience ("Blovo Animal Health")
     openAndSelect("Blovo", "Blovo Animal Health");
@@ -386,6 +502,10 @@ describe("AlterEgoApp CommandPalette, Cmd/Ctrl+K shortcuts, and unified Escape s
     });
     expect(container.querySelector('[data-theme="dark"]')).toBeNull();
     expect(container.querySelector(".ae-cmd-dialog")).not.toBeNull();
+
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 40));
+    });
   });
 
   it("enforces Escape stack precedence (openCaseStudy -> commandOpen -> brainOpen -> settingsOpen)", async () => {
