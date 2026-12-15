@@ -5,6 +5,8 @@ import JarvisHeadCanvas from "./JarvisHeadCanvas.jsx";
 import IPhoneChatWindow from "./IPhoneChatWindow.jsx";
 import DynamicStage from "./DynamicStage.jsx";
 import SpeechCalloutCloud from "./SpeechCalloutCloud.jsx";
+import UyuniScene from "../UyuniScene.jsx";
+import HeroClouds from "./HeroClouds.jsx";
 import { askAlterEgo, narrateCheckpoint } from "../../ai/alterEgoAgent.js";
 import { VisemeController } from "../../ai/visemeDriver.js";
 import {
@@ -41,6 +43,16 @@ const QUICK_PROMPTS = [
   "Resume",
 ];
 
+const VIEW_SCENE_PROGRESS = {
+  hero: 0.06,
+  spotlight: 0.36,
+  projects: 0.42,
+  experience: 0.58,
+  resume: 0.72,
+  skills: 0.84,
+  contact: 0.96,
+};
+
 function nowTimeLabel() {
   return new Date().toLocaleTimeString([], {
     hour: "2-digit",
@@ -63,6 +75,7 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [liveGuideEnabled, setLiveGuideEnabled] = useState(true);
   const [guidedTourActive, setGuidedTourActive] = useState(false);
+  const [prefersReduced, setPrefersReduced] = useState(false);
   const [activeCheckpointTitle, setActiveCheckpointTitle] = useState("Overview");
   const [callout, setCallout] = useState({
     visible: false,
@@ -105,6 +118,14 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
   const sendMessageRef = useRef(null);
 
   const sttSupported = useMemo(() => isSpeechRecognitionSupported(), []);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setPrefersReduced(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
 
   useEffect(() => {
     handsFreeRef.current = handsFree;
@@ -586,11 +607,13 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
   }, []);
 
   const docked = activeView !== "hero";
+  const sceneProgress = VIEW_SCENE_PROGRESS[activeView] ?? 0.35;
 
   return (
     <div ref={rootRef} className="ae-root">
-      {/* Subtle architectural gallery light falloff */}
-      <div className="ae-ambient-wash" aria-hidden="true" />
+      {/* Live Salar de Uyuni mirror-horizon shader & drifting nimbus clouds */}
+      <UyuniScene reduced={prefersReduced} progress={sceneProgress} />
+      <HeroClouds visible={!docked} />
 
       {/* Editorial Top Bar */}
       <header className="ae-topbar">

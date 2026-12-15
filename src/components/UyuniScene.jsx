@@ -172,9 +172,14 @@ function compile(gl, type, src) {
   return sh;
 }
 
-export default function UyuniScene({ reduced = false }) {
+export default function UyuniScene({ reduced = false, progress = null }) {
   const canvasRef = useRef(null);
+  const progressRef = useRef(progress);
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    progressRef.current = progress;
+  }, [progress]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -257,12 +262,13 @@ export default function UyuniScene({ reduced = false }) {
     };
     window.addEventListener("resize", onResize);
 
-    // Scroll drives time-of-day. Eased so the light never snaps.
-    let scrollTarget = 0;
-    let scrollCurrent = 0;
+    // Scroll (or optional view progress) drives time-of-day. Eased so the light never snaps.
+    let scrollFraction = 0;
+    let scrollCurrent =
+      typeof progressRef.current === "number" ? progressRef.current : 0;
     const onScroll = () => {
       const max = document.body.scrollHeight - window.innerHeight;
-      scrollTarget = max > 0 ? Math.min(window.scrollY / max, 1) : 0;
+      scrollFraction = max > 0 ? Math.min(window.scrollY / max, 1) : 0;
     };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -273,7 +279,11 @@ export default function UyuniScene({ reduced = false }) {
 
     const draw = () => {
       if (!running) return;
-      scrollCurrent += (scrollTarget - scrollCurrent) * 0.045;
+      const target =
+        typeof progressRef.current === "number"
+          ? Math.min(1, progressRef.current + scrollFraction * 0.25)
+          : scrollFraction;
+      scrollCurrent += (target - scrollCurrent) * 0.045;
       const t = (performance.now() - start) / 1000;
       gl.uniform2f(uRes, canvas.width, canvas.height);
       gl.uniform1f(uTime, t);

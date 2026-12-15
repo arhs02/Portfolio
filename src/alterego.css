@@ -6,20 +6,25 @@
 .ae-root {
   position: relative;
   min-height: 100vh;
-  background-color: #f6f4ef;
-  color: #141413;
+  background: transparent;
+  color: var(--ink, #26303c);
   overflow-x: hidden;
   font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
-.ae-ambient-wash {
+.ae-hero-clouds {
   position: fixed;
   inset: 0;
+  z-index: 1;
+  overflow: hidden;
   pointer-events: none;
-  background:
-    radial-gradient(circle at 46% 34%, rgba(184, 150, 104, 0.11), transparent 48%),
-    radial-gradient(circle at 82% 76%, rgba(214, 211, 205, 0.35), transparent 52%);
+  opacity: 0;
+  transition: opacity 0.55s ease;
+}
+
+.ae-hero-clouds--visible {
+  opacity: 1;
 }
 
 /* ---- Editorial Top Bar ---- */
@@ -35,9 +40,9 @@
   justify-content: space-between;
   gap: 1rem;
   padding: 0.9rem 1.75rem;
-  background: rgba(246, 244, 239, 0.82);
-  backdrop-filter: blur(20px);
-  border-bottom: 1px solid rgba(20, 20, 19, 0.08);
+  background: rgba(251, 250, 247, 0.78);
+  backdrop-filter: blur(22px);
+  border-bottom: 1px solid rgba(38, 48, 60, 0.09);
 }
 
 .ae-brand {
@@ -172,13 +177,20 @@
   position: relative;
   z-index: 20;
   text-align: center;
-  padding: 0 1.25rem;
+  padding: 1.6rem 1.5rem;
+  margin: 0 1rem;
+  border-radius: 24px;
+  background: rgba(251, 250, 247, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow: 0 22px 54px rgba(38, 48, 60, 0.14);
+  backdrop-filter: blur(20px);
 }
 
 @media (min-width: 1280px) {
   .ae-hero-intro {
     text-align: left;
-    padding: 0;
+    padding: 1.85rem 1.95rem;
+    margin: 0;
   }
 }
 
@@ -641,20 +653,26 @@
   margin-bottom: 1.5rem;
 }
 
+.ae-stage h2 {
+  text-shadow: 0 1px 18px rgba(251, 250, 247, 0.82);
+}
+
 .ae-section-kicker {
   font-size: 0.68rem;
   font-weight: 600;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: #8a6a3f;
+  color: #7c582b;
+  text-shadow: 0 1px 12px rgba(251, 250, 247, 0.9);
 }
 
 .ae-paper-panel,
 .ae-paper-card {
   border-radius: 20px;
-  background: #ffffff;
-  border: 1px solid rgba(20, 20, 19, 0.085);
-  box-shadow: 0 12px 34px rgba(20, 20, 19, 0.045);
+  background: rgba(251, 250, 247, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow: 0 18px 42px rgba(38, 48, 60, 0.12);
+  backdrop-filter: blur(20px);
 }
 
 .ae-paper-card {
