@@ -36,7 +36,7 @@ function clamp01(value) {
 function sanitizeBustUrl(raw) {
   if (typeof raw !== "string") return null;
   const trimmed = raw.trim();
-  if (!trimmed || trimmed.startsWith("//") || trimmed.startsWith("/\\")) {
+  if (!trimmed || /^[\\/]{2}/.test(trimmed)) {
     return null;
   }
   for (let i = 0; i < trimmed.length; i++) {
@@ -138,10 +138,10 @@ function applyArkitMorphs(morphTargets, dict, state = {}) {
     mouthStretchRight: mouthStretch,
     mouthSmileLeft: smile,
     mouthSmileRight: smile,
-    eyeLookInLeft: clamp01(lookX),
-    eyeLookOutRight: clamp01(lookX),
-    eyeLookOutLeft: clamp01(-lookX),
-    eyeLookInRight: clamp01(-lookX),
+    eyeLookOutLeft: clamp01(lookX),
+    eyeLookInRight: clamp01(lookX),
+    eyeLookInLeft: clamp01(-lookX),
+    eyeLookOutRight: clamp01(-lookX),
     eyeLookUpLeft: clamp01(lookY),
     eyeLookUpRight: clamp01(lookY),
     eyeLookDownLeft: clamp01(-lookY),
@@ -604,7 +604,7 @@ export default function JarvisHeadCanvas({
     // Articulated sculpted brows above the orbital ridge
     const browGeo = new THREE.TorusGeometry(
       0.148,
-      0.019,
+      0.021,
       12,
       28,
       Math.PI * 0.72,
@@ -613,18 +613,18 @@ export default function JarvisHeadCanvas({
     browGeo.translate(0, -0.125, 0);
 
     const browGroup = new THREE.Group();
-    browGroup.position.set(0, 0.305, 0.895);
+    browGroup.position.set(0, 0.305, 0.936);
     proceduralHeadGroup.add(browGroup);
 
     const leftBrow = new THREE.Mesh(browGeo, lipMat);
     leftBrow.position.set(-0.285, 0, 0);
-    leftBrow.scale.set(1.02, 0.42, 0.78);
-    leftBrow.rotation.set(0.08, -0.22, 0.02);
+    leftBrow.scale.set(1.02, 0.42, 0.92);
+    leftBrow.rotation.set(0.08, -0.44, 0.02);
 
     const rightBrow = new THREE.Mesh(browGeo, lipMat);
     rightBrow.position.set(0.285, 0, 0);
-    rightBrow.scale.set(1.02, 0.42, 0.78);
-    rightBrow.rotation.set(0.08, 0.22, -0.02);
+    rightBrow.scale.set(1.02, 0.42, 0.92);
+    rightBrow.rotation.set(0.08, 0.44, -0.02);
 
     browGroup.add(leftBrow, rightBrow);
 
@@ -659,8 +659,11 @@ export default function JarvisHeadCanvas({
             return;
           }
 
-          const gltfRoot = gltf.scene;
-          const box = new THREE.Box3().setFromObject(gltfRoot);
+          const gltfWrapper = new THREE.Group();
+          gltfWrapper.add(gltf.scene);
+          gltfWrapper.updateMatrixWorld(true);
+
+          const box = new THREE.Box3().setFromObject(gltfWrapper);
           const size = new THREE.Vector3();
           const center = new THREE.Vector3();
           box.getSize(size);
@@ -669,8 +672,8 @@ export default function JarvisHeadCanvas({
           const maxDim = Math.max(size.x, size.y, size.z);
           if (maxDim > 0 && Number.isFinite(maxDim)) {
             const scale = 2.35 / maxDim;
-            gltfRoot.scale.setScalar(scale);
-            gltfRoot.position.set(
+            gltfWrapper.scale.setScalar(scale);
+            gltfWrapper.position.set(
               -center.x * scale,
               -center.y * scale + 0.04,
               -center.z * scale,
@@ -678,7 +681,7 @@ export default function JarvisHeadCanvas({
           }
 
           const morphs = [];
-          gltfRoot.traverse((child) => {
+          gltf.scene.traverse((child) => {
             if (
               child.isMesh &&
               child.morphTargetInfluences &&
@@ -691,10 +694,10 @@ export default function JarvisHeadCanvas({
             }
           });
 
-          loadedGltfRoot = gltfRoot;
+          loadedGltfRoot = gltfWrapper;
           gltfMorphMeshes = morphs;
           proceduralHeadGroup.visible = false;
-          headPivot.add(gltfRoot);
+          headPivot.add(gltfWrapper);
         } catch {
           // Retain upgraded procedural bust cleanly when GLB probe fails or aborts
         }
