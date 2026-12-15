@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
 import { motion as Motion } from "framer-motion";
-import { FiArrowUpRight, FiCompass, FiPlay, FiSquare, FiX } from "react-icons/fi";
+import {
+  FiArrowUpRight,
+  FiChevronLeft,
+  FiChevronRight,
+  FiCompass,
+  FiPause,
+  FiPlay,
+  FiSquare,
+  FiX,
+} from "react-icons/fi";
 import JarvisHeadCanvas from "./JarvisHeadCanvas.jsx";
 import IPhoneChatWindow from "./IPhoneChatWindow.jsx";
 import DynamicStage from "./DynamicStage.jsx";
@@ -75,6 +84,8 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [liveGuideEnabled, setLiveGuideEnabled] = useState(true);
   const [guidedTourActive, setGuidedTourActive] = useState(false);
+  const [guidedTourPaused, setGuidedTourPaused] = useState(false);
+  const [guidedTourIndex, setGuidedTourIndex] = useState(0);
   const [prefersReduced, setPrefersReduced] = useState(false);
   const [activeCheckpointTitle, setActiveCheckpointTitle] = useState("Overview");
   const [callout, setCallout] = useState({
@@ -112,6 +123,7 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
 
   const handsFreeRef = useRef(handsFree);
   const guidedTourActiveRef = useRef(guidedTourActive);
+  const guidedTourPausedRef = useRef(guidedTourPaused);
   const guidedTourIndexRef = useRef(0);
   const mutedRef = useRef(muted);
   const geminiKeyRef = useRef(geminiKey);
@@ -134,6 +146,10 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
   useEffect(() => {
     guidedTourActiveRef.current = guidedTourActive;
   }, [guidedTourActive]);
+
+  useEffect(() => {
+    guidedTourPausedRef.current = guidedTourPaused;
+  }, [guidedTourPaused]);
 
   useEffect(() => {
     mutedRef.current = muted;
@@ -187,7 +203,10 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
     }
     if (guidedTourActiveRef.current) {
       guidedTourActiveRef.current = false;
+      guidedTourPausedRef.current = false;
       setGuidedTourActive(false);
+      setGuidedTourPaused(false);
+      setCallout((prev) => ({ ...prev, visible: false }));
     }
   }, []);
 
@@ -252,9 +271,11 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
         onStart: () => setAiState("speaking"),
         onDone: () => {
           setAiState("idle");
-          calloutTimerRef.current = setTimeout(() => {
-            setCallout((prev) => ({ ...prev, visible: false }));
-          }, 5200);
+          if (!guidedTourActiveRef.current) {
+            calloutTimerRef.current = setTimeout(() => {
+              setCallout((prev) => ({ ...prev, visible: false }));
+            }, 5600);
+          }
           onSpeechFinished?.();
           if (handsFreeRef.current && !guidedTourActiveRef.current) {
             handsFreeRearmTimerRef.current = setTimeout(() => {
@@ -402,6 +423,7 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
       }
 
       guidedTourIndexRef.current = index;
+      setGuidedTourIndex(index);
       const stop = GUIDED_TOUR_STOPS[index];
       const cp = getCheckpointById(stop.checkpointId);
       if (!cp) {
@@ -449,12 +471,12 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
             ? projects.find((p) => p.title === cp.entityId) || null
             : null,
         onSpeechFinished: () => {
-          if (!guidedTourActiveRef.current) return;
+          if (!guidedTourActiveRef.current || guidedTourPausedRef.current) return;
           tourAdvanceTimerRef.current = setTimeout(() => {
-            if (guidedTourActiveRef.current) {
+            if (guidedTourActiveRef.current && !guidedTourPausedRef.current) {
               runTourStep(index + 1);
             }
-          }, 1100);
+          }, 3800);
         },
       });
     },
@@ -464,9 +486,50 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
   const startGuidedTour = useCallback(() => {
     clearTimers();
     guidedTourActiveRef.current = true;
+    guidedTourPausedRef.current = false;
     setGuidedTourActive(true);
+    setGuidedTourPaused(false);
     runTourStep(0);
   }, [clearTimers, runTourStep]);
+
+  const togglePauseTour = useCallback(() => {
+    if (!guidedTourActiveRef.current) return;
+    if (guidedTourPausedRef.current) {
+      guidedTourPausedRef.current = false;
+      setGuidedTourPaused(false);
+      // Wait 1.6s or advance to next stop if current speech finished
+      if (aiState !== "speaking") {
+        tourAdvanceTimerRef.current = setTimeout(() => {
+          if (guidedTourActiveRef.current && !guidedTourPausedRef.current) {
+            runTourStep(guidedTourIndexRef.current + 1);
+          }
+        }, 1600);
+      }
+    } else {
+      guidedTourPausedRef.current = true;
+      setGuidedTourPaused(true);
+      if (tourAdvanceTimerRef.current) {
+        clearTimeout(tourAdvanceTimerRef.current);
+        tourAdvanceTimerRef.current = null;
+      }
+    }
+  }, [aiState, runTourStep]);
+
+  const stepGuidedTour = useCallback(
+    (delta) => {
+      if (!guidedTourActiveRef.current) return;
+      if (tourAdvanceTimerRef.current) {
+        clearTimeout(tourAdvanceTimerRef.current);
+        tourAdvanceTimerRef.current = null;
+      }
+      const next = Math.max(
+        0,
+        Math.min(GUIDED_TOUR_STOPS.length - 1, guidedTourIndexRef.current + delta),
+      );
+      runTourStep(next);
+    },
+    [runTourStep],
+  );
 
   const handleSendMessage = useCallback(
     async (rawText) => {
@@ -661,14 +724,53 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
 
         <div className="flex items-center gap-2">
           {guidedTourActive ? (
-            <button
-              type="button"
-              onClick={stopGuidedTour}
-              className="ae-guide-pill ae-guide-pill--tour"
-            >
-              <FiSquare size={10} />
-              <span>Stop tour</span>
-            </button>
+            <div className="ae-tour-controls" role="group" aria-label="Guided tour controls">
+              <span className="ae-tour-step">
+                Tour {guidedTourIndex + 1}/{GUIDED_TOUR_STOPS.length}
+              </span>
+              <button
+                type="button"
+                onClick={() => stepGuidedTour(-1)}
+                disabled={guidedTourIndex === 0}
+                className="ae-tour-btn"
+                title="Previous stop"
+                aria-label="Previous stop"
+              >
+                <FiChevronLeft size={13} />
+              </button>
+              <button
+                type="button"
+                onClick={togglePauseTour}
+                className="ae-tour-btn"
+                title={guidedTourPaused ? "Resume tour" : "Pause tour"}
+                aria-label={guidedTourPaused ? "Resume tour" : "Pause tour"}
+              >
+                {guidedTourPaused ? <FiPlay size={11} /> : <FiPause size={11} />}
+              </button>
+              <button
+                type="button"
+                onClick={() => stepGuidedTour(1)}
+                disabled={guidedTourIndex >= GUIDED_TOUR_STOPS.length - 1}
+                className="ae-tour-btn"
+                title="Next stop"
+                aria-label="Next stop"
+              >
+                <FiChevronRight size={13} />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  stopSpeechRef.current?.();
+                  setAiState("idle");
+                  stopGuidedTour();
+                }}
+                className="ae-tour-btn ae-tour-btn--stop"
+                title="Stop tour"
+                aria-label="Stop tour"
+              >
+                <FiSquare size={10} />
+              </button>
+            </div>
           ) : (
             <button
               type="button"

@@ -889,6 +889,51 @@
   color: #faf8f5;
 }
 
+.ae-tour-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 6px 3px 11px;
+  border-radius: 9999px;
+  background: #141413;
+  color: #faf8f5;
+  box-shadow: 0 8px 22px rgba(20, 20, 19, 0.16);
+}
+
+.ae-tour-step {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  padding-right: 4px;
+  white-space: nowrap;
+}
+
+.ae-tour-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  color: #e7e5e4;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.ae-tour-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.ae-tour-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.ae-tour-btn--stop:hover {
+  background: rgba(239, 68, 68, 0.28) !important;
+}
+
 .ae-handsfree-btn {
   padding: 2px 8px;
   height: 24px;

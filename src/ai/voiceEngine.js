@@ -87,17 +87,18 @@ export function speakWithVisemes({
     onDone?.();
   };
 
+  const startedAt = performance.now();
   visemeController?.start(cleanText);
   onStart?.();
 
-  // Approximate visual speech duration for muted mode or headless browsers
-  const estimatedMs = Math.min(
-    Math.max(cleanText.length * 52, 1400),
-    12000,
+  // Comfortable natural reading/speaking duration so the visitor can follow along
+  const readingMs = Math.min(
+    Math.max(cleanText.length * 64, 4200),
+    14000,
   );
 
   if (muted || !isSpeechSynthesisSupported()) {
-    fallbackTimer = setTimeout(finish, estimatedMs);
+    fallbackTimer = setTimeout(finish, readingMs);
     return () => {
       cancelled = true;
       if (fallbackTimer) clearTimeout(fallbackTimer);
@@ -111,19 +112,42 @@ export function speakWithVisemes({
     const voices = window.speechSynthesis.getVoices();
     const chosen = pickJarvisVoice(voices);
     if (chosen) utterance.voice = chosen;
-    utterance.rate = 1.02;
+    utterance.rate = 0.92;
     utterance.pitch = 0.96;
+
+    const completeOrPace = () => {
+      if (cancelled) return;
+      const elapsed = performance.now() - startedAt;
+      // Guard against premature onend/onerror events (e.g. blocked audio or headless speech errors)
+      if (elapsed < 700) {
+        if (fallbackTimer) clearTimeout(fallbackTimer);
+        fallbackTimer = setTimeout(
+          finish,
+          Math.max(readingMs - elapsed, 1500),
+        );
+        return;
+      }
+      finish();
+    };
 
     utterance.onboundary = (event) => {
       if (!cancelled && typeof event.charIndex === "number") {
         visemeController?.syncCharIndex(event.charIndex);
       }
     };
-    utterance.onend = finish;
-    utterance.onerror = finish;
+    utterance.onend = completeOrPace;
+    utterance.onerror = () => {
+      if (cancelled) return;
+      const elapsed = performance.now() - startedAt;
+      if (fallbackTimer) clearTimeout(fallbackTimer);
+      fallbackTimer = setTimeout(
+        finish,
+        Math.max(readingMs - elapsed, 1500),
+      );
+    };
 
     // Safety timer in case a browser swallows onend
-    fallbackTimer = setTimeout(finish, estimatedMs + 3000);
+    fallbackTimer = setTimeout(finish, Math.max(readingMs + 6000, 20000));
     window.speechSynthesis.speak(utterance);
 
     return () => {
@@ -137,7 +161,7 @@ export function speakWithVisemes({
       visemeController?.stop();
     };
   } catch {
-    fallbackTimer = setTimeout(finish, estimatedMs);
+    fallbackTimer = setTimeout(finish, readingMs);
     return () => {
       cancelled = true;
       if (fallbackTimer) clearTimeout(fallbackTimer);
