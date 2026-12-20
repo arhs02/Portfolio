@@ -1,10 +1,11 @@
 /**
  * $0 Real-voice audio engine + Web Speech STT recognition.
  *
- * Replaces synthetic browser TTS by default: looks up real recorded audio clips
- * (IndexedDB Voice Studio or static public/audio/manifest.json) and drives
- * real-time 3D jaw/lip visemes via Web Audio AnalyserNode. When no clip exists yet,
- * falls back cleanly to silent timed callout display (zero robotic voice).
+ * Silent by default: synthetic browser TTS has been permanently removed.
+ * Looks up real recorded audio clips (IndexedDB Voice Studio or static
+ * public/audio/manifest.json) only when the visitor explicitly unmutes,
+ * driving real-time 3D jaw/lip visemes via Web Audio AnalyserNode + Rust/WASM
+ * RMS envelope extraction. When muted or no clip exists, shows timed callouts silently.
  */
 
 import { resolveVoiceClipUrl } from "./voiceStudioStore.js";
@@ -13,11 +14,6 @@ import { getWasmEngineExports, isWasmEngineReady } from "../wasm/engineBridge.js
 export function isSpeechRecognitionSupported() {
   if (typeof window === "undefined") return false;
   return Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
-}
-
-export function isSpeechSynthesisSupported() {
-  if (typeof window === "undefined") return false;
-  return "speechSynthesis" in window && typeof window.SpeechSynthesisUtterance !== "undefined";
 }
 
 export function createSpeechRecognizer({ onInterim, onResult, onError, onEnd }) {
@@ -164,8 +160,7 @@ export function speakWithVisemes({
   text,
   clipId = null,
   visemeController,
-  muted = false,
-  allowBrowserTts = false,
+  muted = true,
   onStart,
   onDone,
 }) {
@@ -206,27 +201,8 @@ export function speakWithVisemes({
     };
   }
 
-  const startNoClipFallback = () => {
+  const startSilentFallback = () => {
     if (cancelled) return;
-    if (allowBrowserTts && isSpeechSynthesisSupported()) {
-      try {
-        window.speechSynthesis.cancel();
-        const utterance = new window.SpeechSynthesisUtterance(cleanText);
-        utterance.rate = 0.96;
-        utterance.onend = finish;
-        utterance.onerror = () => {
-          if (!cancelled) {
-            if (fallbackTimer) clearTimeout(fallbackTimer);
-            fallbackTimer = setTimeout(finish, readingMs);
-          }
-        };
-        fallbackTimer = setTimeout(finish, Math.max(readingMs + 5000, 18000));
-        window.speechSynthesis.speak(utterance);
-      } catch {
-        fallbackTimer = setTimeout(finish, readingMs);
-      }
-      return;
-    }
     fallbackTimer = setTimeout(finish, readingMs);
   };
 
@@ -248,38 +224,24 @@ export function speakWithVisemes({
           stopAudioClip = playClipWithLipSync(resolved, visemeController, readingMs, finish);
           return;
         }
-        startNoClipFallback();
+        startSilentFallback();
       })
       .catch(() => {
-        startNoClipFallback();
+        startSilentFallback();
       });
 
     return () => {
       cancelled = true;
       if (fallbackTimer) clearTimeout(fallbackTimer);
       stopAudioClip?.();
-      try {
-        if (allowBrowserTts && isSpeechSynthesisSupported()) {
-          window.speechSynthesis.cancel();
-        }
-      } catch {
-        // Ignore cancel errors
-      }
       visemeController?.stop?.();
     };
   }
 
-  startNoClipFallback();
+  startSilentFallback();
   return () => {
     cancelled = true;
     if (fallbackTimer) clearTimeout(fallbackTimer);
-    try {
-      if (allowBrowserTts && isSpeechSynthesisSupported()) {
-        window.speechSynthesis.cancel();
-      }
-    } catch {
-      // Ignore cancel errors
-    }
     visemeController?.stop?.();
   };
 }

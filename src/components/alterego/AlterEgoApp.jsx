@@ -114,7 +114,7 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
   const [highlightedCheckpointId, setHighlightedCheckpointId] = useState(null);
   const [openCaseStudy, setOpenCaseStudy] = useState(null);
   const [aiState, setAiState] = useState("idle");
-  const [muted, setMuted] = useState(false);
+  const [muted, setMuted] = useState(true);
   const [chatCollapsed, setChatCollapsed] = useState(() =>
     shouldDefaultCollapseChat(),
   );

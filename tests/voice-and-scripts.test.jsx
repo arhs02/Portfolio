@@ -4,6 +4,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { VisemeController } from "../src/ai/visemeDriver.js";
 import { speakWithVisemes } from "../src/ai/voiceEngine.js";
 import { CHECKPOINTS } from "../src/ai/checkpoints.js";
+import AlterEgoApp from "../src/components/alterego/AlterEgoApp.jsx";
 import VoiceStudioModal, {
   VOICE_SCRIPT_IDS,
 } from "../src/components/alterego/VoiceStudioModal.jsx";
@@ -37,7 +38,7 @@ afterEach(() => {
 });
 
 describe("Human voice engine & viseme amplitude driver", () => {
-  it("never calls robotic window.speechSynthesis.speak by default", () => {
+  it("never calls robotic window.speechSynthesis.speak even if muted=false and allowBrowserTts=true", () => {
     const speakMock = vi.fn();
     const cancelMock = vi.fn();
     vi.stubGlobal("speechSynthesis", { speak: speakMock, cancel: cancelMock });
@@ -51,10 +52,32 @@ describe("Human voice engine & viseme amplitude driver", () => {
       clipId: "hero",
       visemeController: controller,
       muted: false,
+      allowBrowserTts: true,
     });
 
     expect(speakMock).not.toHaveBeenCalled();
     stop?.();
+  });
+
+  it("defaults AlterEgoApp to silent mode (muted=true, Unmute voice button)", () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn().mockImplementation((query) => ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    );
+    const { container } = mountElement(
+      <AlterEgoApp onSwitchToClassic={vi.fn()} />,
+    );
+    const muteBtn = container.querySelector('button[aria-label="Unmute voice"]');
+    expect(muteBtn).not.toBeNull();
   });
 
   it("drives jawOpen and energy from external audio RMS amplitude and resets on stop", () => {
