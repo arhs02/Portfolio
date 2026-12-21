@@ -596,8 +596,9 @@ function Contact() {
   return (
     <div>
       <p className="display text-2xl sm:text-3xl mb-10 text-[var(--ink)]">
-        Always glad to talk about <span className="display-em">systems</span>,
-        or anything you are building.
+        Always glad to talk about{" "}
+        <span className="display-em">systems</span>
+        <span>, or anything you are building.</span>
       </p>
       <div className="divide-y" style={{ borderColor: "var(--line)" }}>
         {links.map(({ href, Icon, label, sub }) => (

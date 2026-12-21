@@ -13,6 +13,13 @@ import {
   FiVolumeX,
 } from "react-icons/fi";
 
+function formatClock() {
+  return new Date().toLocaleTimeString([], {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 export default function IPhoneChatWindow({
   messages,
   aiState,
@@ -33,7 +40,13 @@ export default function IPhoneChatWindow({
   onToggleBrain,
 }) {
   const [input, setInput] = useState("");
+  const [clockLabel, setClockLabel] = useState(formatClock);
   const scrollRef = useRef(null);
+
+  useEffect(() => {
+    const id = setInterval(() => setClockLabel(formatClock()), 30000);
+    return () => clearInterval(id);
+  }, []);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -87,7 +100,7 @@ export default function IPhoneChatWindow({
       <div className="ae-iphone-bezel">
         {/* Top bar + Minimal Dynamic Island */}
         <div className="ae-iphone-top">
-          <span className="ae-iphone-time">9:41</span>
+          <span className="ae-iphone-time">{clockLabel}</span>
 
           <div
             className={`ae-dynamic-island ${

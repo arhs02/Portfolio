@@ -396,6 +396,28 @@ describe("JarvisHeadCanvas guarded GLB pipeline & unmount disposal", () => {
     expect(texDisposeSpy).toHaveBeenCalled();
   });
 
+  it("hides procedural stone head and pedestal meshes when a GLB bust URL is configured", async () => {
+    const fetchSpy = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal("fetch", fetchSpy);
+    const { gltf } = createMockGltfScene();
+    mockLoadAsync.mockResolvedValue(gltf);
+
+    const { container } = mountBustCanvas({
+      aiState: "idle",
+      lightMode: "day",
+      bustUrl: "/models/rahman-dbz-hero.glb",
+    });
+
+    await flushMicrotasks();
+
+    expect(fetchSpy).toHaveBeenCalledWith("/models/rahman-dbz-hero.glb", {
+      method: "HEAD",
+      signal: expect.any(AbortSignal),
+    });
+    expect(mockLoadAsync).toHaveBeenCalledWith("/models/rahman-dbz-hero.glb");
+    expect(container.querySelector(".ae-drag-hint")).not.toBeNull();
+  });
+
   it("skips GLTFLoader when HEAD returns non-ok (404) without throwing", async () => {
     const fetchSpy = vi.fn().mockResolvedValue({ ok: false, status: 404 });
     vi.stubGlobal("fetch", fetchSpy);

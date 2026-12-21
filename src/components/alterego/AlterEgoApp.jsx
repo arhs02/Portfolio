@@ -52,6 +52,9 @@ const NAV_ITEMS = [
   { id: "contact", label: "Contact" },
 ];
 
+const BASE_URL = import.meta.env.BASE_URL || "/";
+const DEFAULT_BUST_URL = `${BASE_URL.replace(/\/$/, "")}/models/rahman-dbz-hero.glb`;
+
 const QUICK_PROMPTS = [
   "Take a 60s tour",
   "Blovo Animal Health",
@@ -140,6 +143,15 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
   const [seasonMode, setSeasonMode] = useState("auto");
   const [prefersReduced, setPrefersReduced] = useState(false);
   const [activeCheckpointTitle, setActiveCheckpointTitle] = useState("Overview");
+  const resolvedDefaultBustUrl = useMemo(() => {
+    try {
+      const param = new URLSearchParams(window.location.search).get("bust");
+      if (param && param.trim()) return undefined; // let JarvisHeadCanvas sanitize ?bust=
+    } catch {
+      // Ignore URL parsing errors
+    }
+    return DEFAULT_BUST_URL;
+  }, []);
   const [callout, setCallout] = useState({
     visible: false,
     text: "",
@@ -958,13 +970,32 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
       setMessages((prev) => [...prev, assistantMsg]);
 
       if (result.uiAction) {
+        if (result.uiAction.highlightCheckpointId) {
+          tourDirectorRef.current?.markVisited(result.uiAction.highlightCheckpointId);
+        }
+        if (result.uiAction.companyId) {
+          tourDirectorRef.current?.markVisited(`exp-${result.uiAction.companyId}`);
+        }
+        if (result.uiAction.titles?.[0]) {
+          tourDirectorRef.current?.markVisited(
+            projectCheckpointId(result.uiAction.titles[0]),
+          );
+        }
+        if (result.uiAction.view && result.uiAction.view !== "spotlight") {
+          tourDirectorRef.current?.markVisited(`section-${result.uiAction.view}`);
+          const navLabel = NAV_ITEMS.find((n) => n.id === result.uiAction.view)?.label;
+          if (navLabel) setActiveCheckpointTitle(navLabel);
+        }
         handleUiAction(result.uiAction);
       }
 
+      const calloutLabel =
+        result.toolCall?.label ||
+        (result.intent === "about" ? "About Rahman" : activeCheckpointTitle);
       speakAndDisplay({
         text: result.reply,
         clipId: inferClipIdForResult(result),
-        eyebrow: result.toolCall?.label || activeCheckpointTitle,
+        eyebrow: calloutLabel,
       });
     },
     [
@@ -1071,6 +1102,11 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
                 type="button"
                 onClick={() => {
                   stopGuidedTour();
+                  tourDirectorRef.current?.markVisited(`section-${item.id}`);
+                  tourDirectorRef.current?.setExplicitActive(
+                    item.id === "hero" ? "hero" : `section-${item.id}`,
+                  );
+                  setActiveCheckpointTitle(item.label);
                   handleUiAction({ view: item.id });
                 }}
                 className={`ae-nav-btn ${isActive ? "ae-nav-btn--active" : ""}`}
@@ -1399,18 +1435,19 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
             transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
             className="ae-hero-intro"
           >
-            <p className="ae-section-kicker">San Francisco · Software Engineer</p>
+            <p className="ae-section-kicker whitespace-nowrap">
+              San Francisco · Software &amp; AI
+            </p>
             <h1 className="mt-3 font-serif text-4xl leading-[1.03] text-stone-50 sm:text-5xl lg:text-[3.5rem]">
               Abdul Rahman
               <br />
               <span className="italic text-[#e2b878]">Hussain Siddique</span>
             </h1>
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-stone-300">
-              Full stack and AI systems engineer. Scroll anywhere and I&apos;ll
-              walk you through what you&apos;re viewing — or ask me directly by
-              voice or text.
+              Full stack and AI systems engineer. Spin my 3D alter-ego, jump
+              into any section, or ask me directly by voice or text.
             </p>
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5 xl:justify-start">
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5 xl:justify-start">
               <button
                 type="button"
                 onClick={startGuidedTour}
@@ -1437,6 +1474,26 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
                 className="ae-btn-secondary"
               >
                 Resume
+              </button>
+            </div>
+            <div className="mt-4 flex justify-center xl:justify-start">
+              <button
+                type="button"
+                onClick={() => {
+                  setSettingsOpen(false);
+                  setBrainOpen(true);
+                }}
+                className="ae-wasm-pill"
+                title="Open glass-box Rust/WASM BM25 retrieval telemetry"
+              >
+                <span className="ae-wasm-dot" aria-hidden="true" />
+                <FiCpu size={11} />
+                <span>
+                  Rust/WASM BM25 ·{" "}
+                  {latestTrace?.retrievalUs != null
+                    ? `${latestTrace.retrievalUs}µs`
+                    : "Live Engine"}
+                </span>
               </button>
             </div>
           </Motion.div>
@@ -1466,8 +1523,10 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
             aiState={aiState}
             docked={docked}
             lightMode={seasonMode}
+            bustUrl={resolvedDefaultBustUrl}
             onUndock={() => {
               stopGuidedTour();
+              setActiveCheckpointTitle("Overview");
               handleUiAction({ view: "hero" });
             }}
           />

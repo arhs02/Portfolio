@@ -341,9 +341,9 @@ function detectIntentAndAction(rawQuery, viewportContext) {
     return {
       intent: "about",
       toolCall: {
-        name: "show_experience",
-        label: "Blovo Animal Health",
-        args: { companyId: "blovo" },
+        name: "show_about",
+        label: "About Rahman",
+        args: {},
       },
       uiAction: { view: "hero" },
       reply:

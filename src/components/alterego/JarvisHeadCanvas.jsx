@@ -102,6 +102,7 @@ function applyArkitMorphs(morphTargets, dict, state = {}) {
   const isSpeaking = Boolean(state?.isSpeaking);
   const isThinking = Boolean(state?.isThinking);
   const isListening = Boolean(state?.isListening);
+  const reaction = clamp01(state?.reaction ?? 0);
   const gazeX = typeof state?.gazeX === "number" ? state.gazeX : 0;
   const gazeY = typeof state?.gazeY === "number" ? state.gazeY : 0;
 
@@ -111,14 +112,17 @@ function applyArkitMorphs(morphTargets, dict, state = {}) {
       ? 0.22
       : isSpeaking
         ? clamp01(0.14 + energy * 0.34)
-        : 0.04;
+        : clamp01(0.04 + reaction * 0.22);
   const browDown = isThinking ? 0.44 : 0;
   const browOuterUp = isListening
     ? 0.44
     : isSpeaking
       ? clamp01(0.1 + energy * 0.3)
       : 0;
+  const browOuterUpRight = clamp01(browOuterUp + reaction * 0.62);
   const smile = isListening ? 0.18 : isSpeaking ? 0.14 : isThinking ? 0.04 : 0.1;
+  const smileLeft = clamp01(smile + reaction * 0.46);
+  const smileRight = clamp01(smile + reaction * 0.64);
   const mouthStretch = clamp01((mouthWidth - 0.5) * 0.85);
   const lookX = THREE.MathUtils.clamp(gazeX * 18, -1, 1);
   const lookY = THREE.MathUtils.clamp(gazeY * 22, -1, 1);
@@ -131,13 +135,13 @@ function applyArkitMorphs(morphTargets, dict, state = {}) {
     browDownLeft: browDown,
     browDownRight: browDown,
     browOuterUpLeft: browOuterUp,
-    browOuterUpRight: browOuterUp,
+    browOuterUpRight,
     mouthFunnel: clamp01(mouthRound * 0.65),
     mouthPucker: clamp01(mouthRound * 0.42),
     mouthStretchLeft: mouthStretch,
     mouthStretchRight: mouthStretch,
-    mouthSmileLeft: smile,
-    mouthSmileRight: smile,
+    mouthSmileLeft: smileLeft,
+    mouthSmileRight: smileRight,
     eyeLookOutLeft: clamp01(lookX),
     eyeLookInRight: clamp01(lookX),
     eyeLookInLeft: clamp01(-lookX),
@@ -364,6 +368,9 @@ export default function JarvisHeadCanvas({
   const lightModeRef = useRef(lightMode);
   const pointerRef = useRef({ x: 0, y: 0 });
   const [webglUnavailable, setWebglUnavailable] = useState(false);
+  const [glbLoaded, setGlbLoaded] = useState(false);
+  const [hasDragged, setHasDragged] = useState(false);
+  const [isDraggingState, setIsDraggingState] = useState(false);
 
   useEffect(() => {
     aiStateRef.current = aiState;
@@ -412,34 +419,38 @@ export default function JarvisHeadCanvas({
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setClearColor(0x000000, 0);
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.06;
+    renderer.toneMapping = THREE.NeutralToneMapping ?? THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.04;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     mount.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
 
-    // Museum studio IBL environment for realistic satin porcelain highlights
+    // Subtle studio IBL environment so cel-shaded lenses sheen without flat blowout
     const pmrem = new THREE.PMREMGenerator(renderer);
     const roomEnv = new RoomEnvironment();
     const envTarget = pmrem.fromScene(roomEnv, 0.04);
     scene.environment = envTarget.texture;
+    if ("environmentIntensity" in scene) {
+      scene.environmentIntensity = 0.34;
+    }
     roomEnv.dispose();
     pmrem.dispose();
 
     const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
-    camera.position.set(0, -0.25, 6.45);
+    camera.position.set(0, 0.06, 5.55);
+    camera.lookAt(0, 0, 0);
 
-    // Three-point gallery lighting tuned for crisp sculptural shadow relief
-    const hemi = new THREE.HemisphereLight(0xfffaf2, 0x8f8578, 0.52);
+    // Balanced cel-friendly three-point lighting synced to Uyuni time-of-day
+    const hemi = new THREE.HemisphereLight(0xfffaf2, 0x8f8578, 0.62);
     scene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight(0xfff4e0, 2.25);
-    keyLight.position.set(3.2, 3.8, 3.8);
+    const keyLight = new THREE.DirectionalLight(0xfff4e0, 1.42);
+    keyLight.position.set(1.4, 3.6, 4.2);
     scene.add(keyLight);
 
-    const fillLight = new THREE.DirectionalLight(0xc7d7ea, 0.45);
-    fillLight.position.set(-3.6, 0.8, 1.8);
+    const fillLight = new THREE.DirectionalLight(0xc7d7ea, 0.72);
+    fillLight.position.set(-2.9, 1.1, 2.6);
     scene.add(fillLight);
 
     const rimLight = new THREE.DirectionalLight(0xeecba0, 1.45);
@@ -448,7 +459,7 @@ export default function JarvisHeadCanvas({
 
     // Root bust group
     const bustRoot = new THREE.Group();
-    bustRoot.position.y = 0.34;
+    bustRoot.position.y = 0.12;
     scene.add(bustRoot);
 
     const headPivot = new THREE.Group();
@@ -456,6 +467,9 @@ export default function JarvisHeadCanvas({
 
     const proceduralHeadGroup = new THREE.Group();
     headPivot.add(proceduralHeadGroup);
+
+    const proceduralBaseGroup = new THREE.Group();
+    bustRoot.add(proceduralBaseGroup);
 
     // Warm satin limestone / porcelain material with rich studio shading
     const alabasterMat = new THREE.MeshPhysicalMaterial({
@@ -485,10 +499,10 @@ export default function JarvisHeadCanvas({
     rightEar.rotation.z = -0.08;
     proceduralHeadGroup.add(leftEar, rightEar);
 
-    // Sculpted gallery shoulders & pedestal
+    // Sculpted gallery shoulders & pedestal (procedural fallback only)
     const bustBaseGeo = createGalleryBustBaseGeometry();
     const bustBaseMesh = new THREE.Mesh(bustBaseGeo, alabasterMat);
-    bustRoot.add(bustBaseMesh);
+    proceduralBaseGroup.add(bustBaseMesh);
 
     // Matte warm-bronze architectural plinth trim
     const plinthGeo = new THREE.CylinderGeometry(0.89, 0.92, 0.1, 64);
@@ -501,7 +515,7 @@ export default function JarvisHeadCanvas({
     const plinthMesh = new THREE.Mesh(plinthGeo, bronzeMat);
     plinthMesh.position.set(0, -2.05, 0);
     plinthMesh.scale.set(1.0, 1.0, 0.72);
-    bustRoot.add(plinthMesh);
+    proceduralBaseGroup.add(plinthMesh);
 
     // Razor-thin floating bronze presence ring around base
     const accentRingGeo = new THREE.TorusGeometry(1.18, 0.0085, 12, 96);
@@ -515,7 +529,7 @@ export default function JarvisHeadCanvas({
     const accentRing = new THREE.Mesh(accentRingGeo, accentRingMat);
     accentRing.rotation.x = Math.PI / 2;
     accentRing.position.set(0, -1.92, 0);
-    bustRoot.add(accentRing);
+    proceduralBaseGroup.add(accentRing);
 
     // Grounded contact shadow disc
     const shadowTex = createSoftShadowTexture();
@@ -634,6 +648,9 @@ export default function JarvisHeadCanvas({
       typeof AbortController !== "undefined" ? new AbortController() : null;
     let loadedGltfRoot = null;
     let gltfMorphMeshes = [];
+    let gltfTargetScale = 1;
+    let gltfEntrance = 1;
+    let isUsingGltf = false;
 
     const search = typeof window !== "undefined" ? window.location.search : "";
     const envBustUrl =
@@ -643,17 +660,35 @@ export default function JarvisHeadCanvas({
     const resolvedBustUrl = resolveBustUrl(search, envBustUrl, bustUrl);
 
     if (resolvedBustUrl) {
+      // Suppress procedural stone head & pedestal immediately to avoid white flash
+      proceduralHeadGroup.visible = false;
+      proceduralBaseGroup.visible = false;
+      shadowMat.opacity = 0;
+
       (async () => {
         try {
           const headRes = await fetch(resolvedBustUrl, {
             method: "HEAD",
             signal: abortController?.signal,
           });
-          if (cancelled || !headRes || !headRes.ok) return;
+          if (cancelled) return;
+          if (!headRes || !headRes.ok) {
+            proceduralHeadGroup.visible = true;
+            proceduralBaseGroup.visible = true;
+            shadowMat.opacity = 0.85;
+            return;
+          }
 
           const loader = new GLTFLoader();
           const gltf = await loader.loadAsync(resolvedBustUrl);
-          if (!gltf || !gltf.scene) return;
+          if (!gltf || !gltf.scene) {
+            if (!cancelled) {
+              proceduralHeadGroup.visible = true;
+              proceduralBaseGroup.visible = true;
+              shadowMat.opacity = 0.85;
+            }
+            return;
+          }
           if (cancelled) {
             disposeObjectTree(gltf.scene);
             return;
@@ -671,22 +706,58 @@ export default function JarvisHeadCanvas({
 
           const maxDim = Math.max(size.x, size.y, size.z);
           if (maxDim > 0 && Number.isFinite(maxDim)) {
-            const scale = 2.35 / maxDim;
-            gltfWrapper.scale.setScalar(scale);
+            const scale = 2.62 / maxDim;
+            gltfTargetScale = scale;
+            gltfEntrance = 0;
+            gltfWrapper.scale.setScalar(scale * 0.94);
             gltfWrapper.position.set(
               -center.x * scale,
-              -center.y * scale + 0.04,
+              -center.y * scale - 0.1,
               -center.z * scale,
             );
+            gltfWrapper.updateMatrixWorld(true);
+            const placedBox = new THREE.Box3().setFromObject(gltfWrapper);
+            if (Number.isFinite(placedBox.min.y)) {
+              shadowDisc.position.set(0, placedBox.min.y - 0.09, 0);
+              shadowDisc.scale.setScalar(0.86);
+              shadowMat.opacity = 0.56;
+            }
           }
 
           const morphs = [];
           gltf.scene.traverse((child) => {
-            if (
-              child.isMesh &&
-              child.morphTargetInfluences &&
-              child.morphTargetDictionary
-            ) {
+            if (!child.isMesh) return;
+            const mats = Array.isArray(child.material)
+              ? child.material
+              : child.material
+                ? [child.material]
+                : [];
+            for (const mat of mats) {
+              if (!mat) continue;
+              if (mat.isMeshStandardMaterial || mat.isMeshPhysicalMaterial) {
+                const isLens =
+                  /lens/i.test(child.name || "") ||
+                  mat.name === "Material_8" ||
+                  (mat.clearcoat > 0 && mat.roughness < 0.22);
+                if (isLens) {
+                  mat.roughness = 0.28;
+                  mat.metalness = 0.08;
+                  if ("clearcoat" in mat) {
+                    mat.clearcoat = 0.22;
+                    mat.clearcoatRoughness = 0.38;
+                  }
+                  mat.envMapIntensity = 0.14;
+                  mat.needsUpdate = true;
+                } else {
+                  const cap = mat.clearcoat > 0 ? 0.3 : 0.2;
+                  mat.envMapIntensity =
+                    typeof mat.envMapIntensity === "number"
+                      ? Math.min(mat.envMapIntensity, cap)
+                      : cap;
+                }
+              }
+            }
+            if (child.morphTargetInfluences && child.morphTargetDictionary) {
               morphs.push({
                 influences: child.morphTargetInfluences,
                 dictionary: child.morphTargetDictionary,
@@ -696,13 +767,79 @@ export default function JarvisHeadCanvas({
 
           loadedGltfRoot = gltfWrapper;
           gltfMorphMeshes = morphs;
+          isUsingGltf = true;
           proceduralHeadGroup.visible = false;
+          proceduralBaseGroup.visible = false;
           headPivot.add(gltfWrapper);
+          setGlbLoaded(true);
         } catch {
-          // Retain upgraded procedural bust cleanly when GLB probe fails or aborts
+          if (!cancelled) {
+            proceduralHeadGroup.visible = true;
+            proceduralBaseGroup.visible = true;
+            shadowMat.opacity = 0.85;
+          }
         }
       })();
     }
+
+    // 360° pointer/touch drag-to-orbit with spring-back + click micro-reaction
+    let isDragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let lastDragX = 0;
+    let lastDragY = 0;
+    let dragDist = 0;
+    let dragYaw = 0;
+    let dragPitch = 0;
+    let reactionUntil = 0;
+
+    const canvasEl = renderer.domElement;
+    const onPointerDown = (e) => {
+      if (dockedRef.current) return;
+      isDragging = true;
+      dragStartX = e.clientX;
+      dragStartY = e.clientY;
+      lastDragX = e.clientX;
+      lastDragY = e.clientY;
+      dragDist = 0;
+      setIsDraggingState(true);
+      try {
+        canvasEl.setPointerCapture?.(e.pointerId);
+      } catch {
+        // Ignore unsupported pointer capture
+      }
+    };
+    const onPointerMoveCanvas = (e) => {
+      if (!isDragging || dockedRef.current) return;
+      const dx = e.clientX - lastDragX;
+      const dy = e.clientY - lastDragY;
+      lastDragX = e.clientX;
+      lastDragY = e.clientY;
+      dragDist += Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY) > 6 ? 1 : 0;
+      dragYaw += dx * 0.011;
+      dragPitch = THREE.MathUtils.clamp(dragPitch + dy * 0.0055, -0.38, 0.38);
+      if (dragDist > 0) setHasDragged(true);
+    };
+    const onPointerUp = (e) => {
+      if (!isDragging) return;
+      const totalMove = Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY);
+      isDragging = false;
+      setIsDraggingState(false);
+      try {
+        canvasEl.releasePointerCapture?.(e.pointerId);
+      } catch {
+        // Ignore unsupported pointer release
+      }
+      if (totalMove < 6 && !dockedRef.current) {
+        reactionUntil = performance.now() + 750;
+        setHasDragged(true);
+      }
+    };
+    canvasEl.style.touchAction = "pan-y";
+    canvasEl.addEventListener("pointerdown", onPointerDown);
+    canvasEl.addEventListener("pointermove", onPointerMoveCanvas);
+    canvasEl.addEventListener("pointerup", onPointerUp);
+    canvasEl.addEventListener("pointercancel", onPointerUp);
 
     const resize = () => {
       if (!mount) return;
@@ -764,23 +901,52 @@ export default function JarvisHeadCanvas({
       saccadeX += (saccadeTargetX - saccadeX) * 0.24;
       saccadeY += (saccadeTargetY - saccadeY) * 0.24;
 
-      // Spring-damped gaze & natural breathing posture
-      const gazeMult = dockedRef.current ? 0.26 : 0.32;
-      const targetYaw =
-        pointerRef.current.x * gazeMult +
-        Math.sin(t * 0.45) * 0.055 +
-        saccadeX * 0.35 +
-        (isSpeaking ? Math.sin(t * 3.8) * 0.028 : 0);
-      const targetPitch =
-        pointerRef.current.y * 0.16 +
-        Math.sin(t * 0.65) * 0.025 -
-        saccadeY * 0.25 +
-        (isThinking ? -0.06 : 0) +
-        (isSpeaking ? Math.sin(t * 5.6) * 0.022 * viseme.energy : 0);
+      // Smooth spring-in entrance when GLB bust mounts
+      if (loadedGltfRoot && gltfEntrance < 1) {
+        gltfEntrance = Math.min(1, gltfEntrance + 0.08);
+        const eased = 1 - Math.pow(1 - gltfEntrance, 3);
+        const s = gltfTargetScale * (0.94 + 0.06 * eased);
+        loadedGltfRoot.scale.setScalar(s);
+      }
 
-      headPivot.rotation.y += (targetYaw - headPivot.rotation.y) * 0.065;
-      headPivot.rotation.x += (targetPitch - headPivot.rotation.x) * 0.065;
-      bustRoot.position.y = 0.34 + Math.sin(t * 1.1) * 0.025;
+      // Click micro-reaction arc (confident smirk + brow raise + gentle nod)
+      const reactionAmt =
+        reactionUntil > now
+          ? Math.sin(clamp01((reactionUntil - now) / 750) * Math.PI)
+          : 0;
+
+      // Damped spring-back for drag-to-orbit when released
+      if (!isDragging) {
+        let wrapped = (dragYaw + Math.PI) % (Math.PI * 2);
+        if (wrapped < 0) wrapped += Math.PI * 2;
+        wrapped -= Math.PI;
+        dragYaw = wrapped * (1 - 0.075);
+        if (Math.abs(dragYaw) < 0.0008) dragYaw = 0;
+        dragPitch *= 1 - 0.085;
+        if (Math.abs(dragPitch) < 0.0008) dragPitch = 0;
+      }
+
+      // Spring-damped gaze & natural breathing posture
+      const gazeMult = dockedRef.current ? 0.24 : isDragging ? 0.08 : 0.28;
+      const targetYaw =
+        dragYaw +
+        pointerRef.current.x * gazeMult +
+        Math.sin(t * 0.45) * 0.05 +
+        saccadeX * 0.32 +
+        (isSpeaking ? Math.sin(t * 3.8) * 0.025 : 0);
+      const targetPitch =
+        dragPitch +
+        pointerRef.current.y * (isDragging ? 0.04 : 0.13) +
+        Math.sin(t * 0.65) * 0.022 -
+        saccadeY * 0.22 +
+        reactionAmt * 0.09 +
+        (isThinking ? -0.055 : 0) +
+        (isSpeaking ? Math.sin(t * 5.6) * 0.02 * viseme.energy : 0);
+
+      const yawLerp = isDragging ? 0.24 : 0.075;
+      headPivot.rotation.y += (targetYaw - headPivot.rotation.y) * yawLerp;
+      headPivot.rotation.x += (targetPitch - headPivot.rotation.x) * yawLerp;
+      bustRoot.position.y = (isUsingGltf ? 0.08 : 0.34) + Math.sin(t * 1.1) * 0.022;
 
       const eyeOffsetX = THREE.MathUtils.clamp(
         pointerRef.current.x * 0.016 + saccadeX * 0.48,
@@ -861,6 +1027,7 @@ export default function JarvisHeadCanvas({
           isSpeaking,
           isThinking,
           isListening,
+          reaction: reactionAmt,
           gazeX: eyeOffsetX,
           gazeY: eyeOffsetY,
         };
@@ -920,6 +1087,10 @@ export default function JarvisHeadCanvas({
       cancelled = true;
       abortController?.abort();
       cancelAnimationFrame(rafId);
+      canvasEl.removeEventListener("pointerdown", onPointerDown);
+      canvasEl.removeEventListener("pointermove", onPointerMoveCanvas);
+      canvasEl.removeEventListener("pointerup", onPointerUp);
+      canvasEl.removeEventListener("pointercancel", onPointerUp);
       ro.disconnect();
       if (loadedGltfRoot) {
         headPivot.remove(loadedGltfRoot);
@@ -966,7 +1137,7 @@ export default function JarvisHeadCanvas({
 
   return (
     <div
-      className={`ae-head-stage ${docked ? "ae-head-stage--docked" : "ae-head-stage--hero"}`}
+      className={`ae-head-stage ${docked ? "ae-head-stage--docked" : "ae-head-stage--hero"} ${!docked && isDraggingState ? "ae-head-stage--dragging" : ""}`}
       data-state={aiState}
       onClick={docked ? onUndock : undefined}
       onKeyDown={
@@ -985,6 +1156,14 @@ export default function JarvisHeadCanvas({
       title={docked ? "Return to overview" : undefined}
     >
       <div ref={containerRef} className="ae-head-canvas-mount" />
+      {!docked && glbLoaded && (
+        <div
+          className={`ae-drag-hint ${hasDragged ? "ae-drag-hint--hidden" : ""}`}
+          aria-hidden="true"
+        >
+          Drag to spin · Tap for smirk
+        </div>
+      )}
       {docked && (
         <div className="ae-dock-badge">
           <span className={`ae-status-dot ae-status-dot--${aiState}`} />
@@ -993,7 +1172,7 @@ export default function JarvisHeadCanvas({
               ? "Speaking"
               : aiState === "listening"
                 ? "Listening"
-                : "Overview"}
+                : "← Home"}
           </span>
         </div>
       )}

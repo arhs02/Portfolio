@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { searchKnowledge } from "../src/ai/knowledgeIndex.js";
 import { askAlterEgo } from "../src/ai/alterEgoAgent.js";
-import { CHECKPOINTS, getCheckpointById } from "../src/ai/checkpoints.js";
+import { CHECKPOINTS, GUIDED_TOUR_STOPS, getCheckpointById } from "../src/ai/checkpoints.js";
 import projects from "../src/data/projects.js";
 import experience from "../src/data/experience.js";
 
@@ -45,6 +45,24 @@ describe("Alter-Ego intent routing & deictic viewport resolution", () => {
     expect(Array.isArray(result.suggestions)).toBe(true);
     expect(typeof result.engine).toBe("string");
     expect(result.reply).not.toMatch(FORBIDDEN_CONFIDENTIAL_PATTERN);
+  });
+
+  it("routes 'Tell me about yourself' to 'About Rahman' rather than Blovo Animal Health", async () => {
+    const result = await askAlterEgo("Tell me about yourself");
+    expect(result.toolCall?.name).toBe("show_about");
+    expect(result.toolCall?.label).toBe("About Rahman");
+    expect(result.uiAction?.view).toBe("hero");
+    expect(result.reply).not.toMatch(FORBIDDEN_CONFIDENTIAL_PATTERN);
+  });
+
+  it("keeps GUIDED_TOUR_STOPS valid and starts immediately on Blovo Animal Health without repeating the greeting", () => {
+    expect(GUIDED_TOUR_STOPS.length).toBeGreaterThanOrEqual(4);
+    expect(GUIDED_TOUR_STOPS[0].checkpointId).toBe("exp-blovo");
+    for (const stop of GUIDED_TOUR_STOPS) {
+      const cp = getCheckpointById(stop.checkpointId);
+      expect(cp, `Missing checkpoint ${stop.checkpointId}`).not.toBeNull();
+      expect(cp.narration).not.toMatch(FORBIDDEN_CONFIDENTIAL_PATTERN);
+    }
   });
 
   it("resolves deictic 'how did you build this?' against active Pantry checkpoint", async () => {

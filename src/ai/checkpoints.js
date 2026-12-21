@@ -25,13 +25,13 @@ const CUSTOM_PROJECT_NARRATIONS = {
 
 const EXPERIENCE_NARRATIONS = {
   "exp-blovo":
-    "I'm currently a full stack engineer at Blovo Animal Health. Hit Read more if you want the details.",
+    "I'm currently a full stack engineer at Blovo Animal Health. Open the card for the full breakdown.",
   "exp-suny":
     "At SUNY Research Foundation, I worked on ML log anomaly detection. Open the card for the setup.",
   "exp-youro":
     "At Youro, I built the patient apps and a RAG assist tool. Click in to see what we shipped.",
   "exp-goodz":
-    "At Goodz, I worked on the marketplace backend, payments, and catalog. Hit Read more for the full story.",
+    "At Goodz, I worked on the marketplace backend, payments, and catalog. Open the card for the full breakdown.",
 };
 
 function buildCheckpointsMap() {
@@ -113,7 +113,7 @@ function buildCheckpointsMap() {
       entityId: role.id,
       narration:
         EXPERIENCE_NARRATIONS[id] ||
-        `Here's my time at ${role.company}. Hit Read more if you want the details.`,
+        `Here's my time at ${role.company}. Open the card for the full breakdown.`,
       summary: `${role.company} (${role.stints[0]?.period || ""}) — ${role.role}.`,
     });
   }
@@ -148,11 +148,6 @@ export function getCheckpointForProject(project) {
 }
 
 export const GUIDED_TOUR_STOPS = [
-  {
-    checkpointId: "hero",
-    view: "hero",
-    spotlightCheckpointId: null,
-  },
   {
     checkpointId: "exp-blovo",
     view: "experience",
