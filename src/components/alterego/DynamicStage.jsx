@@ -221,6 +221,8 @@ export default function DynamicStage({
   onNavigate,
   onOpenCaseStudy,
   onAskPrompt,
+  onFocusImpulse,
+  prefersReduced = false,
 }) {
   const [searchQuery, setSearchQuery] = useState("");
   const [filterId, setFilterId] = useState("all");
@@ -275,9 +277,13 @@ export default function DynamicStage({
   return (
     <Motion.section
       key={activeView}
-      initial={{ opacity: 0, y: 14 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+      initial={
+        prefersReduced
+          ? { opacity: 0 }
+          : { opacity: 0, x: 24, scale: 0.985 }
+      }
+      animate={{ opacity: 1, x: 0, scale: 1 }}
+      transition={{ duration: prefersReduced ? 0.12 : 0.3, ease: [0.22, 1, 0.36, 1] }}
       className="ae-stage"
       aria-live="polite"
     >
@@ -598,7 +604,12 @@ export default function DynamicStage({
                     <button
                       key={item}
                       type="button"
-                      onClick={() => onAskPrompt(`Where have you used ${item}?`)}
+                      onMouseEnter={() => onFocusImpulse?.()}
+                      onFocus={() => onFocusImpulse?.()}
+                      onClick={() => {
+                        onFocusImpulse?.();
+                        onAskPrompt(`Where have you used ${item}?`);
+                      }}
                       className="ae-skill-pill"
                     >
                       {item}

@@ -36,6 +36,7 @@ uniform float uTime;
 uniform float uSeason;   // 0..3 cyclical (0=Dawn, 1=Day, 2=Dusk)
 uniform float uDpr;
 uniform float uReduced;
+uniform vec2  uCameraPan;
 uniform sampler2D uAtlas;
 
 float hash(vec2 p) {
@@ -133,8 +134,8 @@ void evalSky(
   col = mix(hor, mid, smoothstep(0.0, 0.42, hh));
   col = mix(col, zen, smoothstep(0.35, 1.0, hh));
 
-  // Wide, flat, slowly drifting cloud banks
-  vec2 cp = vec2(p.x * 1.10 + time * 0.008, (hh + 0.05) * 3.2 - time * 0.003);
+  // Wide, flat, slowly drifting cloud banks with smooth world-camera parallax
+  vec2 cp = vec2((p.x + uCameraPan.x) * 1.10 + time * 0.008, (hh + 0.05) * 3.2 - time * 0.003);
   float c = fbm(cp * 2.1);
   c = smoothstep(0.42, 0.88, c);
   c *= smoothstep(0.03, 0.30, hh) * (1.0 - smoothstep(0.74, 1.0, hh) * 0.52);
@@ -144,7 +145,8 @@ void evalSky(
 
   // Gentle atmospheric horizon glow with soft roll-off so highlights never clip flat
   col += hor * 0.14 * exp(-hh * 6.5);
-  float sunCorridor = exp(-pow((uvx - 0.52) / 0.24, 2.0)) * exp(-hh * 4.5);
+  float sunX = 0.52 - uCameraPan.x * 0.16;
+  float sunCorridor = exp(-pow((uvx - sunX) / 0.24, 2.0)) * exp(-hh * 4.5);
   col += mix(hor, vec3(1.0, 0.98, 0.92), 0.45) * sunCorridor * 0.08;
   col = col / (1.0 + col * 0.14);
 
@@ -163,7 +165,7 @@ void main() {
   vec2 p = vec2((uv.x - 0.5) * aspect, uv.y);
   float time = uReduced > 0.5 ? 120.0 : uTime;
 
-  const float HORIZON = 0.50;
+  float HORIZON = clamp(0.50 + uCameraPan.y, 0.42, 0.58);
 
   vec3 zen, mid, hor;
   uyuniPalette(uSeason, zen, mid, hor);
@@ -178,8 +180,8 @@ void main() {
     float d = (HORIZON - uv.y) / HORIZON;
 
     // Millimeter-shallow Uyuni salt-flat ripples widening slowly toward viewer
-    float rip = fbm(vec2(p.x * 4.6, d * 13.0 - time * 0.08)) - 0.5;
-    float rip2 = fbm(vec2(p.x * 10.5 + 4.0, d * 24.0 - time * 0.13)) - 0.5;
+    float rip = fbm(vec2((p.x + uCameraPan.x * 0.85) * 4.6, d * 13.0 - time * 0.08)) - 0.5;
+    float rip2 = fbm(vec2((p.x + uCameraPan.x * 1.15) * 10.5 + 4.0, d * 24.0 - time * 0.13)) - 0.5;
     float warp = (rip * 0.018 + rip2 * 0.007) * smoothstep(0.0, 0.55, d);
 
     float h = d * (1.0 - HORIZON) / HORIZON + warp;
@@ -192,7 +194,7 @@ void main() {
     col = mix(col, vec3(dot(col, vec3(0.299, 0.587, 0.114))), smoothstep(0.05, 0.95, d) * 0.15);
 
     // Faint crystalline salt-polygon seams in near field
-    vec2 sp = vec2(p.x * 6.8, d * 8.5);
+    vec2 sp = vec2((p.x + uCameraPan.x * 1.35) * 6.8, d * 8.5);
     float seam = abs(fbm(sp) - 0.5);
     seam = 1.0 - smoothstep(0.0, 0.05, seam);
     float seamMask = seam * smoothstep(0.24, 0.95, d);
@@ -289,14 +291,23 @@ function compile(gl, type, src) {
 export default function AsciiLakesideScene({
   reduced = false,
   season = "auto",
+  cameraPan = null,
 }) {
   const canvasRef = useRef(null);
   const seasonPropRef = useRef(season);
+  const cameraPanRef = useRef(cameraPan || { x: 0, y: 0 });
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     seasonPropRef.current = season;
   }, [season]);
+
+  useEffect(() => {
+    cameraPanRef.current =
+      cameraPan && typeof cameraPan.x === "number" && typeof cameraPan.y === "number"
+        ? cameraPan
+        : { x: 0, y: 0 };
+  }, [cameraPan]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -382,7 +393,8 @@ export default function AsciiLakesideScene({
 
         const cols = Math.max(1, Math.ceil(canvas.width / cellW));
         const rows = Math.max(1, Math.ceil(canvas.height / cellH));
-        const frame = wasm.render_uyuni_ascii_frame(cols, rows, t, lightValue2d, reduced);
+        const panShift = (cameraPanRef.current?.x || 0) * 1.4;
+        const frame = wasm.render_uyuni_ascii_frame(cols, rows, t + panShift, lightValue2d, reduced);
 
         ctx2d.fillStyle = "#090f17";
         ctx2d.fillRect(0, 0, canvas.width, canvas.height);
@@ -470,6 +482,7 @@ export default function AsciiLakesideScene({
     const uSeason = gl.getUniformLocation(program, "uSeason");
     const uDpr = gl.getUniformLocation(program, "uDpr");
     const uReduced = gl.getUniformLocation(program, "uReduced");
+    const uCameraPan = gl.getUniformLocation(program, "uCameraPan");
     const uAtlas = gl.getUniformLocation(program, "uAtlas");
 
     gl.activeTexture(gl.TEXTURE0);
@@ -502,6 +515,8 @@ export default function AsciiLakesideScene({
     let running = true;
     const start = performance.now();
     let lightValue = 0.25;
+    let panX = cameraPanRef.current?.x || 0;
+    let panY = cameraPanRef.current?.y || 0;
 
     const draw = () => {
       if (!running) return;
@@ -516,11 +531,22 @@ export default function AsciiLakesideScene({
         lightValue += (target - lightValue) * 0.06;
       }
 
+      const targetPanX = cameraPanRef.current?.x || 0;
+      const targetPanY = cameraPanRef.current?.y || 0;
+      if (reduced) {
+        panX = targetPanX;
+        panY = targetPanY;
+      } else {
+        panX += (targetPanX - panX) * 0.045;
+        panY += (targetPanY - panY) * 0.045;
+      }
+
       gl.uniform2f(uRes, canvas.width, canvas.height);
       gl.uniform1f(uTime, t);
       gl.uniform1f(uSeason, lightValue);
       gl.uniform1f(uDpr, currentDpr);
       gl.uniform1f(uReduced, reduced ? 1 : 0);
+      gl.uniform2f(uCameraPan, panX, panY);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (!reduced) raf = requestAnimationFrame(draw);
     };

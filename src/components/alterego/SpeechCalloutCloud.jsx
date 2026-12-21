@@ -10,19 +10,22 @@ export default function SpeechCalloutCloud({
   actionLabel,
   onAction,
   onDismiss,
+  style,
+  tailPosition = "bottom",
 }) {
   return (
     <AnimatePresence>
       {visible && text && (
         <Motion.div
-          key={docked ? "callout-docked" : "callout-hero"}
-          initial={{ opacity: 0, y: 10, scale: 0.97 }}
+          key="callout-cloud"
+          initial={{ opacity: 0, y: tailPosition === "top" ? -8 : 10, scale: 0.97 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: 6, scale: 0.98 }}
+          exit={{ opacity: 0, y: tailPosition === "top" ? -6 : 6, scale: 0.98 }}
           transition={{ type: "spring", stiffness: 320, damping: 28 }}
+          style={style}
           className={`ae-callout ${
             docked ? "ae-callout--docked" : "ae-callout--hero"
-          }`}
+          } ${tailPosition === "top" ? "ae-callout--tail-top" : ""}`}
           role="status"
           aria-live="polite"
         >

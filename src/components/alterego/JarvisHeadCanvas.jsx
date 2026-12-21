@@ -361,11 +361,18 @@ export default function JarvisHeadCanvas({
   onUndock,
   lightMode = "auto",
   bustUrl,
+  zonePose = null,
+  travelVector = null,
+  attentionPulse = 0,
+  portalMode = false,
 }) {
   const containerRef = useRef(null);
   const aiStateRef = useRef(aiState);
   const dockedRef = useRef(docked);
   const lightModeRef = useRef(lightMode);
+  const zonePoseRef = useRef(zonePose);
+  const travelStateRef = useRef({ lastSeq: 0, startMs: 0, dx: 0, dy: 0 });
+  const attentionStateRef = useRef({ lastSeq: 0, startMs: 0 });
   const pointerRef = useRef({ x: 0, y: 0 });
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [glbLoaded, setGlbLoaded] = useState(false);
@@ -383,6 +390,32 @@ export default function JarvisHeadCanvas({
   useEffect(() => {
     lightModeRef.current = lightMode;
   }, [lightMode]);
+
+  useEffect(() => {
+    zonePoseRef.current = zonePose;
+  }, [zonePose]);
+
+  useEffect(() => {
+    if (!travelVector || !travelVector.seq) return;
+    if (travelVector.seq !== travelStateRef.current.lastSeq) {
+      travelStateRef.current = {
+        lastSeq: travelVector.seq,
+        startMs: performance.now(),
+        dx: typeof travelVector.dx === "number" ? travelVector.dx : 0,
+        dy: typeof travelVector.dy === "number" ? travelVector.dy : 0,
+      };
+    }
+  }, [travelVector]);
+
+  useEffect(() => {
+    if (!attentionPulse) return;
+    if (attentionPulse !== attentionStateRef.current.lastSeq) {
+      attentionStateRef.current = {
+        lastSeq: attentionPulse,
+        startMs: performance.now(),
+      };
+    }
+  }, [attentionPulse]);
 
   useEffect(() => {
     const onPointerMove = (e) => {
@@ -867,6 +900,8 @@ export default function JarvisHeadCanvas({
     const targetKeyColor = new THREE.Color();
     const blendColorA = new THREE.Color();
     const blendColorB = new THREE.Color();
+    let currentPoseYaw = zonePoseRef.current?.poseYaw ?? 0;
+    let currentPosePitch = zonePoseRef.current?.posePitch ?? 0;
 
     const animate = (now) => {
       rafId = requestAnimationFrame(animate);
@@ -909,11 +944,38 @@ export default function JarvisHeadCanvas({
         loadedGltfRoot.scale.setScalar(s);
       }
 
+      // Smooth per-zone pose + flight banking impulse + attention micro-nod
+      const targetZoneYaw = zonePoseRef.current?.poseYaw ?? 0;
+      const targetZonePitch = zonePoseRef.current?.posePitch ?? 0;
+      currentPoseYaw += (targetZoneYaw - currentPoseYaw) * 0.065;
+      currentPosePitch += (targetZonePitch - currentPosePitch) * 0.065;
+
+      let flightYaw = 0;
+      let flightRoll = 0;
+      let flightLift = 0;
+      const flightAge = now - travelStateRef.current.startMs;
+      if (travelStateRef.current.lastSeq > 0 && flightAge >= 0 && flightAge < 680) {
+        const u = flightAge / 680;
+        const arc = Math.sin(u * Math.PI);
+        const damp = Math.pow(1 - u, 1.35) * arc * 1.85;
+        flightYaw = THREE.MathUtils.clamp(travelStateRef.current.dx * 1.45, -0.78, 0.78) * damp;
+        flightRoll = THREE.MathUtils.clamp(-travelStateRef.current.dx * 0.24, -0.2, 0.2) * damp;
+        flightLift = arc * 0.22;
+      }
+
+      let attentionAmt = 0;
+      const attentionAge = now - attentionStateRef.current.startMs;
+      if (attentionStateRef.current.lastSeq > 0 && attentionAge >= 0 && attentionAge < 420) {
+        attentionAmt = Math.sin((attentionAge / 420) * Math.PI);
+      }
+
       // Click micro-reaction arc (confident smirk + brow raise + gentle nod)
-      const reactionAmt =
+      const reactionAmt = Math.max(
         reactionUntil > now
           ? Math.sin(clamp01((reactionUntil - now) / 750) * Math.PI)
-          : 0;
+          : 0,
+        attentionAmt * 0.65,
+      );
 
       // Damped spring-back for drag-to-orbit when released
       if (!isDragging) {
@@ -929,24 +991,30 @@ export default function JarvisHeadCanvas({
       // Spring-damped gaze & natural breathing posture
       const gazeMult = dockedRef.current ? 0.24 : isDragging ? 0.08 : 0.28;
       const targetYaw =
+        currentPoseYaw +
+        flightYaw +
         dragYaw +
         pointerRef.current.x * gazeMult +
         Math.sin(t * 0.45) * 0.05 +
         saccadeX * 0.32 +
         (isSpeaking ? Math.sin(t * 3.8) * 0.025 : 0);
       const targetPitch =
+        currentPosePitch +
         dragPitch +
         pointerRef.current.y * (isDragging ? 0.04 : 0.13) +
         Math.sin(t * 0.65) * 0.022 -
         saccadeY * 0.22 +
         reactionAmt * 0.09 +
+        attentionAmt * 0.055 +
         (isThinking ? -0.055 : 0) +
         (isSpeaking ? Math.sin(t * 5.6) * 0.02 * viseme.energy : 0);
 
       const yawLerp = isDragging ? 0.24 : 0.075;
       headPivot.rotation.y += (targetYaw - headPivot.rotation.y) * yawLerp;
       headPivot.rotation.x += (targetPitch - headPivot.rotation.x) * yawLerp;
-      bustRoot.position.y = (isUsingGltf ? 0.08 : 0.34) + Math.sin(t * 1.1) * 0.022;
+      headPivot.rotation.z += (flightRoll - headPivot.rotation.z) * 0.11;
+      bustRoot.position.y =
+        (isUsingGltf ? 0.08 : 0.34) + flightLift + Math.sin(t * 1.1) * 0.022;
 
       const eyeOffsetX = THREE.MathUtils.clamp(
         pointerRef.current.x * 0.016 + saccadeX * 0.48,
@@ -1137,7 +1205,13 @@ export default function JarvisHeadCanvas({
 
   return (
     <div
-      className={`ae-head-stage ${docked ? "ae-head-stage--docked" : "ae-head-stage--hero"} ${!docked && isDraggingState ? "ae-head-stage--dragging" : ""}`}
+      className={`ae-head-stage ${
+        portalMode
+          ? "ae-head-stage--portal"
+          : docked
+            ? "ae-head-stage--docked"
+            : "ae-head-stage--hero"
+      } ${!docked && isDraggingState ? "ae-head-stage--dragging" : ""}`}
       data-state={aiState}
       onClick={docked ? onUndock : undefined}
       onKeyDown={
@@ -1164,7 +1238,7 @@ export default function JarvisHeadCanvas({
           Drag to spin · Tap for smirk
         </div>
       )}
-      {docked && (
+      {docked && !portalMode && (
         <div className="ae-dock-badge">
           <span className={`ae-status-dot ae-status-dot--${aiState}`} />
           <span>

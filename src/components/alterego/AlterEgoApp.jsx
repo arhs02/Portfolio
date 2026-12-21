@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
-import { motion as Motion } from "framer-motion";
+import { AnimatePresence, motion as Motion } from "framer-motion";
 import {
   FiArrowUpRight,
   FiChevronLeft,
@@ -30,6 +30,16 @@ import {
   isSpeechRecognitionSupported,
   speakWithVisemes,
 } from "../../ai/voiceEngine.js";
+import {
+  listLocalVoiceClipIds,
+  loadStaticVoiceManifest,
+} from "../../ai/voiceStudioStore.js";
+import {
+  BASE_STAGE_SIZE,
+  getZoneBustPose,
+  getZoneCameraPan,
+  getZoneStageLayout,
+} from "./worldStageConfig.js";
 import { ViewportCheckpointObserver } from "../../ai/tourDirector.js";
 import {
   GUIDED_TOUR_STOPS,
@@ -140,8 +150,20 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
   const [guidedTourActive, setGuidedTourActive] = useState(false);
   const [guidedTourPaused, setGuidedTourPaused] = useState(false);
   const [guidedTourIndex, setGuidedTourIndex] = useState(0);
+  const [hasStartedTour, setHasStartedTour] = useState(false);
+  const [hasVoiceClips, setHasVoiceClips] = useState(false);
   const [seasonMode, setSeasonMode] = useState("auto");
   const [prefersReduced, setPrefersReduced] = useState(false);
+  const [attentionPulse, setAttentionPulse] = useState(0);
+  const [viewport, setViewport] = useState(() => ({
+    w: typeof window !== "undefined" ? window.innerWidth || 1280 : 1280,
+    h: typeof window !== "undefined" ? window.innerHeight || 800 : 800,
+  }));
+  const [travelVector, setTravelVector] = useState({ dx: 0, dy: 0, seq: 0 });
+  const prevViewportWidthRef = useRef(
+    typeof window !== "undefined" ? window.innerWidth || 1280 : 1280,
+  );
+  const prevNormPosRef = useRef(null);
   const [activeCheckpointTitle, setActiveCheckpointTitle] = useState("Overview");
   const resolvedDefaultBustUrl = useMemo(() => {
     try {
@@ -205,6 +227,46 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
     mq.addEventListener("change", update);
     return () => mq.removeEventListener("change", update);
   }, []);
+
+  useEffect(() => {
+    let resizeTimer = null;
+    const onResize = () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        const w = window.innerWidth || 1280;
+        const h = window.innerHeight || 800;
+        if (prevViewportWidthRef.current >= 1024 && w < 1024) {
+          setChatCollapsed(true);
+        }
+        prevViewportWidthRef.current = w;
+        setViewport({ w, h });
+      }, 90);
+    };
+    window.addEventListener("resize", onResize, { passive: true });
+    return () => {
+      clearTimeout(resizeTimer);
+      window.removeEventListener("resize", onResize);
+    };
+  }, []);
+
+  const refreshVoiceClipAvailability = useCallback(async () => {
+    try {
+      const [manifest, localIds] = await Promise.all([
+        loadStaticVoiceManifest(),
+        listLocalVoiceClipIds(),
+      ]);
+      const staticCount =
+        manifest && typeof manifest === "object" ? Object.keys(manifest).length : 0;
+      const localCount = Array.isArray(localIds) ? localIds.length : 0;
+      setHasVoiceClips(staticCount + localCount > 0);
+    } catch {
+      setHasVoiceClips(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshVoiceClipAvailability();
+  }, [refreshVoiceClipAvailability]);
 
   useEffect(() => {
     handsFreeRef.current = handsFree;
@@ -662,6 +724,7 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
 
   const startGuidedTour = useCallback(() => {
     setMobileMenuOpen(false);
+    setHasStartedTour(true);
     turnSeqRef.current += 1;
     chatInFlightRef.current = false;
     clearTimers();
@@ -1050,18 +1113,79 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
   const handleToggleMute = useCallback(() => {
     setMuted((prev) => {
       const next = !prev;
-      if (next) {
-        try {
-          window.speechSynthesis?.cancel();
-        } catch {
-          // Ignore cancel errors
-        }
+      if (!next && !hasVoiceClips) {
+        showCallout({
+          eyebrow: "Voice Studio",
+          text: "No voice clips recorded yet. Open Voice Studio to dub your real voice in ~90 seconds.",
+          actionLabel: "Open Voice Studio",
+          actionTarget: "__voice_studio__",
+          persistMs: 8000,
+        });
       }
       return next;
     });
-  }, []);
+  }, [hasVoiceClips, showCallout]);
 
   const docked = activeView !== "hero";
+  const isDesktop = viewport.w >= 1024;
+  const stageLayout = useMemo(
+    () => getZoneStageLayout(activeView, viewport.w, viewport.h),
+    [activeView, viewport.w, viewport.h],
+  );
+  const zonePose = useMemo(() => getZoneBustPose(activeView), [activeView]);
+  const cameraPan = useMemo(() => getZoneCameraPan(activeView), [activeView]);
+
+  useEffect(() => {
+    const prev = prevNormPosRef.current;
+    if (!prev) {
+      prevNormPosRef.current = { x: stageLayout.cxNorm, y: stageLayout.cyNorm };
+      return;
+    }
+    const dx = stageLayout.cxNorm - prev.x;
+    const dy = stageLayout.cyNorm - prev.y;
+    if (Math.hypot(dx, dy) > 0.015) {
+      setTravelVector((cur) => ({ dx, dy, seq: cur.seq + 1 }));
+    }
+    prevNormPosRef.current = { x: stageLayout.cxNorm, y: stageLayout.cyNorm };
+  }, [stageLayout.cxNorm, stageLayout.cyNorm]);
+
+  const desktopCalloutStyle = useMemo(() => {
+    if (!isDesktop) return undefined;
+    const a = stageLayout.calloutAnchor;
+    if (a.centered) {
+      const w = Math.min(360, viewport.w - 32);
+      return {
+        position: "fixed",
+        left: `${Math.max(16, Math.round(a.left - w / 2))}px`,
+        right: "auto",
+        top: "auto",
+        bottom: `${a.bottom}px`,
+        width: `${w}px`,
+        margin: 0,
+        zIndex: 42,
+      };
+    }
+    return {
+      position: "fixed",
+      left: `${a.left}px`,
+      right: "auto",
+      ...(a.top != null ? { top: `${a.top}px`, bottom: "auto" } : { bottom: `${a.bottom}px`, top: "auto" }),
+      width: "236px",
+      margin: 0,
+      zIndex: 42,
+    };
+  }, [isDesktop, stageLayout.calloutAnchor, viewport.w]);
+
+  const handleCalloutAction = useMemo(() => {
+    if (!callout.actionTarget) return undefined;
+    if (callout.actionTarget === "__voice_studio__") {
+      return () => {
+        setCallout((prev) => ({ ...prev, visible: false }));
+        setVoiceStudioOpen(true);
+      };
+    }
+    return () => setOpenCaseStudy(callout.actionTarget);
+  }, [callout.actionTarget]);
 
   const cycleSeason = () => {
     setSeasonMode((prev) => {
@@ -1071,9 +1195,13 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
   };
 
   return (
-    <div ref={rootRef} className="ae-root">
-      {/* Live GPU-accelerated seasonal ASCII art lakeside background */}
-      <AsciiLakesideScene reduced={prefersReduced} season={seasonMode} />
+    <div ref={rootRef} className={`ae-root ${!docked ? "ae-root--hero" : ""}`}>
+      {/* Live GPU-accelerated seasonal ASCII art lakeside background with world-camera parallax */}
+      <AsciiLakesideScene
+        reduced={prefersReduced}
+        season={seasonMode}
+        cameraPan={cameraPan}
+      />
 
       {/* Editorial Top Bar */}
       <header className="ae-topbar">
@@ -1183,6 +1311,16 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
               >
                 <FiSquare size={10} />
               </button>
+              {hasVoiceClips && muted && (
+                <button
+                  type="button"
+                  onClick={handleToggleMute}
+                  className="ae-tour-unmute-chip"
+                  title="Unmute recorded voice narration"
+                >
+                  Unmute
+                </button>
+              )}
             </div>
           ) : (
             <button
@@ -1425,8 +1563,133 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
         </div>
       )}
 
+      {/* Persistent Travelling 3D Bust Portal (Desktop GPU-composited arc, single mounted WebGL instance) */}
+      <Motion.div
+        className={
+          isDesktop
+            ? `ae-bust-portal ${docked ? "ae-bust-portal--docked" : ""}`
+            : docked
+              ? "ae-bust-dock-slot"
+              : "ae-bust-wrapper"
+        }
+        style={
+          isDesktop
+            ? {
+                width: `${BASE_STAGE_SIZE}px`,
+                height: `${BASE_STAGE_SIZE}px`,
+              }
+            : undefined
+        }
+        initial={false}
+        animate={
+          isDesktop
+            ? {
+                x: stageLayout.x,
+                y: stageLayout.y,
+                scale: stageLayout.scale,
+              }
+            : { x: 0, y: 0, scale: 1 }
+        }
+        transition={
+          prefersReduced || !isDesktop
+            ? { duration: 0.14 }
+            : {
+                type: "spring",
+                stiffness: 120,
+                damping: 20,
+                mass: 0.85,
+              }
+        }
+      >
+        {isDesktop && (
+          <div
+            className={`ae-bust-portal-ring ${
+              docked ? "ae-bust-portal-ring--visible" : ""
+            }`}
+            aria-hidden="true"
+          />
+        )}
+
+        <JarvisHeadCanvas
+          visemeController={visemeController}
+          aiState={aiState}
+          docked={docked}
+          portalMode={isDesktop}
+          zonePose={zonePose}
+          travelVector={travelVector}
+          attentionPulse={attentionPulse}
+          lightMode={seasonMode}
+          bustUrl={resolvedDefaultBustUrl}
+          onUndock={() => {
+            stopGuidedTour();
+            setActiveCheckpointTitle("Overview");
+            handleUiAction({ view: "hero" });
+          }}
+        />
+      </Motion.div>
+
+      {/* Crisp Unscaled Docked Medallion Badge (Desktop Portal Mode) */}
+      <AnimatePresence>
+        {isDesktop && docked && (
+          <Motion.button
+            key="desktop-dock-badge"
+            type="button"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{
+              opacity: 1,
+              y: 0,
+              left: stageLayout.cx,
+              top: stageLayout.cy + (BASE_STAGE_SIZE / 2) * stageLayout.scale - 6,
+            }}
+            exit={{ opacity: 0, y: 4 }}
+            transition={
+              prefersReduced
+                ? { duration: 0.12 }
+                : { type: "spring", stiffness: 120, damping: 20, mass: 0.85 }
+            }
+            onClick={() => {
+              stopGuidedTour();
+              setActiveCheckpointTitle("Overview");
+              handleUiAction({ view: "hero" });
+            }}
+            className="ae-dock-badge ae-dock-badge--portal"
+            aria-label="Return to overview"
+            title="Return to overview"
+          >
+            <span className={`ae-status-dot ae-status-dot--${aiState}`} />
+            <span>
+              {aiState === "speaking"
+                ? "Speaking"
+                : aiState === "listening"
+                  ? "Listening"
+                  : "← Home"}
+            </span>
+          </Motion.button>
+        )}
+      </AnimatePresence>
+
+      {/* Zone-Anchored Speech Callout Cloud */}
+      <SpeechCalloutCloud
+        visible={callout.visible}
+        text={callout.text}
+        eyebrow={callout.eyebrow}
+        docked={docked}
+        isSpeaking={aiState === "speaking"}
+        actionLabel={callout.actionLabel}
+        onAction={handleCalloutAction}
+        onDismiss={() => setCallout((prev) => ({ ...prev, visible: false }))}
+        style={desktopCalloutStyle}
+        tailPosition={isDesktop ? stageLayout.calloutAnchor.tail : "bottom"}
+      />
+
       {/* Main Stage */}
-      <main className={`ae-main ${docked ? "ae-main--stage" : "ae-main--hero"}`}>
+      <main
+        className={`ae-main ${
+          docked
+            ? `ae-main--stage ${activeView === "contact" ? "ae-main--stage--contact" : ""}`
+            : "ae-main--hero"
+        }`}
+      >
         {!docked && (
           <Motion.div
             data-checkpoint="hero"
@@ -1451,9 +1714,13 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
               <button
                 type="button"
                 onClick={startGuidedTour}
-                className="ae-btn-primary inline-flex items-center gap-1.5"
+                className={`ae-btn-primary ae-tour-cta ${
+                  !hasStartedTour ? "ae-tour-cta--pulse" : ""
+                } inline-flex items-center gap-1.5`}
               >
-                <FiPlay size={12} /> 60s Guided Tour
+                <span className="ae-tour-cta-sheen" aria-hidden="true" />
+                <FiPlay size={12} className="ae-tour-cta-icon" />
+                <span>60s Guided Tour</span>
               </button>
               <button
                 type="button"
@@ -1499,61 +1766,13 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
           </Motion.div>
         )}
 
-        {/* Museum-Lit 3D Bust + Anchored Hero Speech Callout Cloud */}
-        <div className={docked ? "ae-bust-dock-slot" : "ae-bust-wrapper"}>
-          {!docked && (
-            <SpeechCalloutCloud
-              visible={callout.visible}
-              text={callout.text}
-              eyebrow={callout.eyebrow}
-              docked={false}
-              isSpeaking={aiState === "speaking"}
-              actionLabel={callout.actionLabel}
-              onAction={
-                callout.actionTarget
-                  ? () => setOpenCaseStudy(callout.actionTarget)
-                  : undefined
-              }
-              onDismiss={() => setCallout((prev) => ({ ...prev, visible: false }))}
-            />
-          )}
-
-          <JarvisHeadCanvas
-            visemeController={visemeController}
-            aiState={aiState}
-            docked={docked}
-            lightMode={seasonMode}
-            bustUrl={resolvedDefaultBustUrl}
-            onUndock={() => {
-              stopGuidedTour();
-              setActiveCheckpointTitle("Overview");
-              handleUiAction({ view: "hero" });
-            }}
-          />
-        </div>
-
-        {docked && (
-          <SpeechCalloutCloud
-            visible={callout.visible}
-            text={callout.text}
-            eyebrow={callout.eyebrow}
-            docked={true}
-            isSpeaking={aiState === "speaking"}
-            actionLabel={callout.actionLabel}
-            onAction={
-              callout.actionTarget
-                ? () => setOpenCaseStudy(callout.actionTarget)
-                : undefined
-            }
-            onDismiss={() => setCallout((prev) => ({ ...prev, visible: false }))}
-          />
-        )}
-
         {/* Editorial Dynamic Stage */}
         <DynamicStage
           activeView={activeView}
           spotlight={spotlight}
           highlightedCheckpointId={highlightedCheckpointId}
+          prefersReduced={prefersReduced}
+          onFocusImpulse={() => setAttentionPulse((n) => n + 1)}
           onNavigate={(view) => {
             stopGuidedTour();
             handleUiAction({ view });
@@ -1610,7 +1829,10 @@ export default function AlterEgoApp({ onSwitchToClassic }) {
 
       <VoiceStudioModal
         open={voiceStudioOpen}
-        onClose={() => setVoiceStudioOpen(false)}
+        onClose={() => {
+          setVoiceStudioOpen(false);
+          refreshVoiceClipAvailability();
+        }}
         visemeController={visemeController}
         closeOnEscape={false}
       />

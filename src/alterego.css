@@ -182,24 +182,55 @@
 }
 
 @media (min-width: 1024px) {
+  .ae-root--hero {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+  }
   .ae-main--hero {
+    height: 100dvh;
+    min-height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    padding-top: 4.5rem;
+    padding-bottom: 1.5rem;
     padding-left: 2.25rem;
-    padding-right: 405px;
+    padding-right: 386px;
   }
   .ae-main--stage {
-    padding: 6.25rem 415px 6.5rem 17.75rem;
+    padding: 6.25rem 415px 6.5rem 18rem;
+  }
+  .ae-main--stage--contact {
+    padding-left: 20.5rem;
   }
 }
 
 @media (min-width: 1280px) {
   .ae-main--hero {
-    display: grid;
-    grid-template-columns: minmax(280px, 345px) minmax(420px, 560px);
-    align-items: center;
-    justify-content: center;
-    gap: 1.75rem;
-    padding-left: 2.5rem;
+    padding-left: 2.75rem;
     padding-right: 386px;
+  }
+  .ae-hero-intro {
+    width: 342px;
+    max-width: 342px;
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .ae-hero-intro {
+    width: 300px;
+    max-width: 300px;
+    text-align: left;
+  }
+  .ae-hero-intro .flex.flex-wrap {
+    justify-content: flex-start;
+  }
+  .ae-hero-intro .mt-4.flex {
+    justify-content: flex-start;
   }
 }
 
@@ -247,6 +278,185 @@
     text-align: left;
     padding: 1.85rem 1.95rem;
     margin: 0;
+  }
+}
+
+/* ---- Persistent Desktop Travelling Bust Portal ---- */
+
+.ae-bust-portal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 35;
+  transform-origin: center center;
+  will-change: transform;
+  pointer-events: auto;
+}
+
+.ae-bust-portal--docked {
+  cursor: pointer;
+}
+
+.ae-bust-portal-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle at 42% 36%,
+    rgba(36, 48, 66, 0.9) 0%,
+    rgba(10, 15, 23, 0.96) 100%
+  );
+  border: 2.5px solid rgba(226, 184, 120, 0.56);
+  box-shadow:
+    0 24px 64px rgba(4, 8, 14, 0.58),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.36s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease;
+}
+
+.ae-bust-portal-ring--visible {
+  opacity: 1;
+}
+
+.ae-bust-portal--docked:hover .ae-bust-portal-ring--visible {
+  border-color: rgba(226, 184, 120, 0.9);
+}
+
+.ae-head-stage--portal {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  overflow: visible;
+  cursor: grab;
+  transition: border-radius 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ae-bust-portal--docked .ae-head-stage--portal {
+  border-radius: 9999px;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.ae-bust-portal .ae-head-stage--dragging {
+  cursor: grabbing;
+}
+
+/* ---- Animated 60s Guided Tour CTA & Unmute Chip ---- */
+
+.ae-tour-cta {
+  position: relative;
+  overflow: visible;
+}
+
+.ae-tour-cta-sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ae-tour-cta--pulse::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 9999px;
+  border: 1.5px solid rgba(226, 184, 120, 0.72);
+  opacity: 0;
+  pointer-events: none;
+  animation: aeTourHalo 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.ae-tour-cta--pulse .ae-tour-cta-sheen::after {
+  content: "";
+  position: absolute;
+  top: -30%;
+  bottom: -30%;
+  width: 48%;
+  left: -65%;
+  background: linear-gradient(
+    115deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(226, 184, 120, 0.45) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  animation: aeTourSheen 3.8s ease-in-out infinite;
+}
+
+.ae-tour-cta-icon {
+  transition: transform 0.2s ease;
+}
+
+.ae-tour-cta:hover .ae-tour-cta-icon {
+  transform: translateX(1.5px) scale(1.08);
+}
+
+@keyframes aeTourHalo {
+  0% {
+    transform: scale(0.96);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.78;
+  }
+  100% {
+    transform: scale(1.16, 1.32);
+    opacity: 0;
+  }
+}
+
+@keyframes aeTourSheen {
+  0%, 62% {
+    transform: translateX(0);
+    opacity: 0;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(460%);
+    opacity: 0;
+  }
+}
+
+.ae-tour-unmute-chip {
+  margin-left: 3px;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: rgba(226, 184, 120, 0.16);
+  border: 1px solid rgba(226, 184, 120, 0.48);
+  font-family: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #f3dfb8;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.ae-tour-unmute-chip:hover {
+  background: #e2b878;
+  color: #0c121b;
+}
+
+/* Top-tail support for upper/mid-left anchored callouts */
+.ae-callout--tail-top .ae-callout-tail {
+  bottom: auto;
+  top: -6px;
+  left: 52px;
+  border-right: none;
+  border-bottom: none;
+  border-left: 1px solid rgba(244, 241, 234, 0.18);
+  border-top: 1px solid rgba(244, 241, 234, 0.18);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ae-tour-cta--pulse::before,
+  .ae-tour-cta--pulse .ae-tour-cta-sheen::after {
+    animation: none;
   }
 }
 
@@ -397,6 +607,22 @@
   color: #f3efe6;
   white-space: nowrap;
   box-shadow: 0 2px 10px rgba(4, 8, 14, 0.35);
+}
+
+.ae-dock-badge--portal {
+  position: fixed;
+  bottom: auto;
+  height: auto;
+  z-index: 38;
+  transform: translateX(-50%);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.ae-dock-badge--portal:hover {
+  border-color: rgba(226, 184, 120, 0.72);
+  background: rgba(14, 20, 30, 0.96);
 }
 
 .ae-head-fallback {
@@ -1820,6 +2046,17 @@
 }
 
 @media (max-width: 1023px) {
+  .ae-bust-wrapper {
+    position: relative;
+    z-index: 15;
+    padding-top: 4.5rem;
+    padding-bottom: 0.5rem;
+  }
+  .ae-main--hero {
+    min-height: auto;
+    padding-top: 0.5rem;
+    padding-bottom: 5.75rem;
+  }
   .ae-main--stage {
     padding-bottom: 10.5rem;
   }
@@ -1840,8 +2077,9 @@
   }
 
   .ae-main--hero {
-    padding-top: 4.5rem;
-    padding-bottom: 5.25rem;
+    min-height: auto;
+    padding-top: 0.5rem;
+    padding-bottom: 5.75rem;
     gap: 1rem;
   }
 
