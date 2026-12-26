@@ -89,9 +89,11 @@ describe("ModeGate", () => {
 
     const buttons = Array.from(container.querySelectorAll("button"));
     const aiBtn = buttons.find((b) => b.textContent?.includes("Built With AI"));
-    const plainBtn = buttons.find((b) => b.textContent?.includes("Plain & Direct"));
+    const plainBtn = buttons.find((b) => b.textContent?.includes("Plain Portfolio"));
     expect(aiBtn).toBeDefined();
     expect(plainBtn).toBeDefined();
+    expect(plainBtn.textContent.toLowerCase()).not.toContain("gimmicks");
+    expect(plainBtn.textContent.toLowerCase()).not.toContain("spectacle");
 
     // Hovering / focusing left triggers single GLB warmup
     act(() => {
@@ -117,7 +119,7 @@ describe("App split gate & zero-WebGL Plain mode integration", () => {
     expect(container.querySelector(".mg-root")).not.toBeNull();
 
     const plainBtn = Array.from(container.querySelectorAll("button")).find((b) =>
-      b.textContent?.includes("Plain & Direct"),
+      b.textContent?.includes("Plain Portfolio"),
     );
     act(() => {
       plainBtn.click();

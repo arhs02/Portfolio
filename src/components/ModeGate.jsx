@@ -25,10 +25,10 @@ const AI_RECEIPTS = [
 ];
 
 const PLAIN_LEDGER = [
-  { key: "Role", value: "Blovo Animal Health · Full Stack Engineer" },
-  { key: "Degree", value: "MS Computer Science · UB SUNY" },
-  { key: "Builds", value: "DualWield · L-GRIP · ImmersEstate · Pantry" },
-  { key: "Stack", value: "TypeScript · Python · PyTorch · Rust · Postgres" },
+  { key: "Work", value: "Blovo Animal Health (Full Stack)" },
+  { key: "Education", value: "MS CS, University at Buffalo" },
+  { key: "Projects", value: "DualWield, L-GRIP, ImmersEstate, Pantry" },
+  { key: "Resume", value: "One-page PDF" },
 ];
 
 /**
@@ -91,14 +91,7 @@ export default function ModeGate({ onChooseAi, onChoosePlain }) {
       data-hovered={hoveredSide || "none"}
       onMouseLeave={() => setHoveredSide(null)}
     >
-      <div className="mg-crest" aria-hidden="true">
-        <span className="mg-crest-dot" />
-        <span className="mg-crest-name">Abdul Rahman Hussain Siddique</span>
-        <span className="mg-crest-sep">·</span>
-        <span className="mg-crest-sub">Choose your view</span>
-      </div>
-
-      {/* Left 50%: Built With AI — Frosted Locked Preview */}
+      {/* Left 50%: Built With AI — Dark Studio Locked Preview */}
       <button
         type="button"
         className={`mg-pane mg-pane--ai ${
@@ -118,6 +111,8 @@ export default function ModeGate({ onChooseAi, onChoosePlain }) {
         <div className="mg-ai-veil" aria-hidden="true" />
 
         <div className="mg-content mg-content--ai">
+          <div className="mg-ai-eyebrow">Rahman Hussain · AI Build</div>
+
           <div className="mg-lock-pill">
             {aiActive ? <FiUnlock size={11} /> : <FiLock size={11} />}
             <span>
@@ -132,10 +127,10 @@ export default function ModeGate({ onChooseAi, onChoosePlain }) {
             </span>
           </div>
 
-          <h2 className="mg-title display">
+          <h2 className="mg-title mg-title--ai display">
             Built With <span className="display-em text-[#e2b878]">AI</span>
           </h2>
-          <p className="mg-subtitle">
+          <p className="mg-subtitle mg-subtitle--ai">
             See how far I pushed AI, 3D WebGL, and Rust/WASM.
           </p>
 
@@ -158,33 +153,29 @@ export default function ModeGate({ onChooseAi, onChoosePlain }) {
         </div>
       </button>
 
-      <div className="mg-divider" aria-hidden="true" />
+      {/* Center Seam: Crisp 1px divider + centered OR badge */}
+      <div className="mg-divider" aria-hidden="true">
+        <span className="mg-or-badge">OR</span>
+      </div>
 
-      {/* Right 50%: Plain & Direct — Zero-WebGL Editorial Mode */}
+      {/* Right 50%: Plain Portfolio — Crisp Warm Paper */}
       <button
         type="button"
         className={`mg-pane mg-pane--plain ${
           plainActive ? "mg-pane--expanded" : aiActive ? "mg-pane--compact" : ""
         }`}
-        aria-label="Open Plain and Direct zero-WebGL portfolio"
+        aria-label="Open Plain Portfolio"
         onMouseEnter={handleEnterPlainSide}
         onFocus={handleEnterPlainSide}
         onBlur={() => setHoveredSide(null)}
         onClick={onChoosePlain}
       >
-        <div className="mg-plain-grid" aria-hidden="true" />
-
         <div className="mg-content mg-content--plain">
-          <div className="mg-plain-kicker">
-            Zero WebGL · Zero AI Gimmicks
-          </div>
+          <div className="mg-plain-kicker">Plain Version</div>
 
-          <h2 className="mg-title display">
-            Plain &amp; <span className="display-em">Direct</span>
-          </h2>
-          <p className="mg-subtitle">
-            Skip the spectacle. Experience, shipped systems, and one-page
-            resume.
+          <h2 className="mg-title mg-title--plain">Plain Portfolio</h2>
+          <p className="mg-subtitle mg-subtitle--plain">
+            Just my work, experience, and resume.
           </p>
 
           <div className="mg-reveal mg-plain-ledger">
@@ -197,7 +188,7 @@ export default function ModeGate({ onChooseAi, onChoosePlain }) {
           </div>
 
           <div className="mg-cta mg-cta--plain">
-            <span>Open Plain Portfolio</span>
+            <span>Open portfolio</span>
             <FiArrowRight size={14} className="mg-cta-arrow" />
           </div>
         </div>
