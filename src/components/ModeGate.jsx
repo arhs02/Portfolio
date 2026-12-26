@@ -24,13 +24,6 @@ const AI_RECEIPTS = [
   },
 ];
 
-const PLAIN_LEDGER = [
-  { key: "Work", value: "Blovo Animal Health (Full Stack)" },
-  { key: "Education", value: "MS CS, University at Buffalo" },
-  { key: "Projects", value: "DualWield, L-GRIP, ImmersEstate, Pantry" },
-  { key: "Resume", value: "One-page PDF" },
-];
-
 /**
  * Pure initial-mode resolver supporting explicit URL overrides and session persistence.
  */
@@ -158,39 +151,32 @@ export default function ModeGate({ onChooseAi, onChoosePlain }) {
         <span className="mg-or-badge">OR</span>
       </div>
 
-      {/* Right 50%: Plain Portfolio — Crisp Warm Paper */}
+      {/* Right 50%: Plain HTML Personal Page */}
       <button
         type="button"
         className={`mg-pane mg-pane--plain ${
           plainActive ? "mg-pane--expanded" : aiActive ? "mg-pane--compact" : ""
         }`}
-        aria-label="Open Plain Portfolio"
+        aria-label="Open plain portfolio"
         onMouseEnter={handleEnterPlainSide}
         onFocus={handleEnterPlainSide}
         onBlur={() => setHoveredSide(null)}
         onClick={onChoosePlain}
       >
         <div className="mg-content mg-content--plain">
-          <div className="mg-plain-kicker">Plain Version</div>
-
-          <h2 className="mg-title mg-title--plain">Plain Portfolio</h2>
-          <p className="mg-subtitle mg-subtitle--plain">
-            Just my work, experience, and resume.
+          <h2 className="mg-plain-name">Abdul Rahman Hussain Siddique</h2>
+          <p className="mg-plain-bio">
+            Software engineer in San Francisco. Currently full stack at Blovo
+            Animal Health. MS in Computer Science, University at Buffalo.
           </p>
 
-          <div className="mg-reveal mg-plain-ledger">
-            {PLAIN_LEDGER.map((row) => (
-              <div key={row.key} className="mg-ledger-row">
-                <span className="mg-ledger-key">{row.key}</span>
-                <span className="mg-ledger-val">{row.value}</span>
-              </div>
-            ))}
-          </div>
+          <ul className="mg-plain-list">
+            <li>Experience: Blovo Animal Health, SUNY Research, Youro, Goodz</li>
+            <li>Projects: DualWield, L-GRIP, ImmersEstate, Pantry</li>
+            <li>Resume: One-page PDF</li>
+          </ul>
 
-          <div className="mg-cta mg-cta--plain">
-            <span>Open portfolio</span>
-            <FiArrowRight size={14} className="mg-cta-arrow" />
-          </div>
+          <span className="mg-plain-link">Open plain site</span>
         </div>
       </button>
     </div>

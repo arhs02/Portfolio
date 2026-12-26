@@ -40,13 +40,6 @@ beforeEach(() => {
   sessionStorage.clear();
   window.history.replaceState({}, "", "/Portfolio/");
   stubMatchMedia();
-  vi.stubGlobal(
-    "IntersectionObserver",
-    class MockIntersectionObserver {
-      observe() {}
-      disconnect() {}
-    },
-  );
 });
 
 afterEach(() => {
@@ -89,11 +82,13 @@ describe("ModeGate", () => {
 
     const buttons = Array.from(container.querySelectorAll("button"));
     const aiBtn = buttons.find((b) => b.textContent?.includes("Built With AI"));
-    const plainBtn = buttons.find((b) => b.textContent?.includes("Plain Portfolio"));
+    const plainBtn = buttons.find((b) => b.textContent?.includes("Open plain site"));
     expect(aiBtn).toBeDefined();
     expect(plainBtn).toBeDefined();
+    expect(plainBtn.textContent).toContain("Abdul Rahman Hussain Siddique");
     expect(plainBtn.textContent.toLowerCase()).not.toContain("gimmicks");
     expect(plainBtn.textContent.toLowerCase()).not.toContain("spectacle");
+    expect(plainBtn.textContent).not.toContain("Plain Version");
 
     // Hovering / focusing left triggers single GLB warmup
     act(() => {
@@ -113,29 +108,53 @@ describe("ModeGate", () => {
   });
 });
 
-describe("App split gate & zero-WebGL Plain mode integration", () => {
-  it("opens ModeGate on fresh visit and transitions into zero-WebGL Plain mode with no canvas sky", () => {
+describe("App split gate & authentic plain HTML mode integration", () => {
+  it("opens ModeGate on fresh visit and transitions into pure-white plain HTML mode with zero canvas, veil, or display classes", () => {
     const { container } = mount(<App />);
     expect(container.querySelector(".mg-root")).not.toBeNull();
 
     const plainBtn = Array.from(container.querySelectorAll("button")).find((b) =>
-      b.textContent?.includes("Plain Portfolio"),
+      b.textContent?.includes("Open plain site"),
     );
     act(() => {
       plainBtn.click();
     });
 
     expect(container.querySelector(".mg-root")).toBeNull();
-    expect(container.querySelector(".plain-backdrop")).not.toBeNull();
-    expect(container.querySelectorAll("canvas")).toHaveLength(0);
+    const plainSite = container.querySelector(".plain-site");
+    expect(plainSite).not.toBeNull();
+    expect(plainSite.querySelectorAll("canvas")).toHaveLength(0);
+    expect(plainSite.querySelectorAll(".veil")).toHaveLength(0);
+    expect(plainSite.querySelectorAll(".display")).toHaveLength(0);
     expect(sessionStorage.getItem("portfolio_mode_v1")).toBe("plain");
   });
 
-  it("bypasses gate straight into zero-WebGL Plain mode on ?mode=plain", () => {
+  it("bypasses gate straight into plain HTML mode on ?mode=plain and allows switching to Split view or 3D AI version", () => {
     window.history.replaceState({}, "", "/Portfolio/?mode=plain");
     const { container } = mount(<App />);
     expect(container.querySelector(".mg-root")).toBeNull();
-    expect(container.querySelector(".plain-backdrop")).not.toBeNull();
+    expect(container.querySelector(".plain-site")).not.toBeNull();
     expect(container.querySelectorAll("canvas")).toHaveLength(0);
+    expect(container.querySelectorAll(".veil")).toHaveLength(0);
+    expect(container.querySelectorAll(".display")).toHaveLength(0);
+
+    // Toggle full projects list
+    const moreBtn = Array.from(container.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Show all"),
+    );
+    expect(moreBtn).toBeDefined();
+    act(() => {
+      moreBtn.click();
+    });
+    expect(moreBtn.textContent).toBe("Show fewer");
+
+    // Return to Split view
+    const splitBtn = Array.from(container.querySelectorAll("button")).find((b) =>
+      b.textContent?.trim() === "Split view",
+    );
+    act(() => {
+      splitBtn.click();
+    });
+    expect(container.querySelector(".mg-root")).not.toBeNull();
   });
 });

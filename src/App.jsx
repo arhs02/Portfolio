@@ -1,33 +1,35 @@
-import {
-  useState,
-  useEffect,
-  useRef,
-  useMemo,
-  lazy,
-  Suspense,
-} from "react";
-import { FaGithub, FaLinkedin, FaEnvelope } from "react-icons/fa";
+import { useState, lazy, Suspense } from "react";
 import ModeGate, { resolveInitialMode } from "./components/ModeGate.jsx";
-const ProjectCardLazy = lazy(() => import("./components/ProjectCard.jsx"));
-const CaseStudyLazy = lazy(() => import("./components/CaseStudy.jsx"));
-const ResumeSectionLazy = lazy(() => import("./components/ResumeSection.jsx"));
-const ExperienceSectionLazy = lazy(
-  () => import("./components/ExperienceSection.jsx"),
-);
+import experience from "./data/experience.js";
 import projects from "./data/projects.js";
 import resumePdf from "./data/Resume.pdf";
 import AlterEgoApp from "./components/alterego/AlterEgoApp.jsx";
 
-const SECTIONS = [
-  { id: "home", label: "Home", num: "01" },
-  { id: "about", label: "About", num: "02" },
-  { id: "experience", label: "Experience", num: "03" },
-  { id: "resume", label: "Resume", num: "04" },
-  { id: "projects", label: "Projects", num: "05" },
-  { id: "contact", label: "Contact", num: "06" },
-];
+const ResumeSectionLazy = lazy(() => import("./components/ResumeSection.jsx"));
 
 const MODE_STORAGE_KEY = "portfolio_mode_v1";
+
+const SKILL_GROUPS = [
+  {
+    label: "Languages",
+    items: "Python, TypeScript, JavaScript, Java, C++, C, Rust, SQL",
+  },
+  {
+    label: "Backend & Data",
+    items:
+      "FastAPI, Node.js, Spring Boot, Express 5, PostgreSQL, Supabase, MySQL, SQLite, Redis, Kafka, Neo4j",
+  },
+  {
+    label: "Frontend & Mobile",
+    items:
+      "React, React Native, Expo, Angular, Tailwind CSS, Three.js, WebSockets",
+  },
+  {
+    label: "ML & Infrastructure",
+    items:
+      "PyTorch, LangChain, LangGraph, FAISS, CLIP, Whisper, Docker, AWS, GitHub Actions, Sentry, pytest",
+  },
+];
 
 function readStoredMode() {
   try {
@@ -47,6 +49,24 @@ function writeStoredMode(nextMode) {
   } catch {
     // Ignore storage access errors
   }
+}
+
+/* Formats **bold**, *italic*, and `code` tokens from experience.js without
+   dangerouslySetInnerHTML so plain text reads cleanly with zero raw markdown. */
+function renderInlineMarkdown(text) {
+  if (!text) return null;
+  return text.split(/(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g).map((part, i) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return <strong key={i}>{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
+      return <em key={i}>{part.slice(1, -1)}</em>;
+    }
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+      return <code key={i}>{part.slice(1, -1)}</code>;
+    }
+    return part;
+  });
 }
 
 function App() {
@@ -84,624 +104,319 @@ function App() {
 }
 
 function ClassicApp({ onSwitchToAlterEgo, onOpenGate }) {
-  const sections = useMemo(() => SECTIONS, []);
+  const [showAllProjects, setShowAllProjects] = useState(false);
+  const [showPdfPreview, setShowPdfPreview] = useState(false);
 
-  const [activeSection, setActiveSection] = useState("home");
-  const [openCaseStudy, setOpenCaseStudy] = useState(null);
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [prefersReduced, setPrefersReduced] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
-
-  const mountedSectionsRef = useRef(new Set(["home"]));
-  const isNarrowAtMountRef = useRef(
-    typeof window !== "undefined" ? window.innerWidth <= 768 : false,
-  );
-  const [, forceRerender] = useState(0);
-
-  useEffect(() => {
-    const mqReduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const mqMobile = window.matchMedia("(max-width: 768px)");
-    const update = () => {
-      setPrefersReduced(mqReduced.matches);
-      setIsMobile(mqMobile.matches);
-    };
-    update();
-    mqReduced.addEventListener("change", update);
-    mqMobile.addEventListener("change", update);
-    return () => {
-      mqReduced.removeEventListener("change", update);
-      mqMobile.removeEventListener("change", update);
-    };
-  }, []);
-
-  /* Drives both nav highlighting and which sections have mounted their
-     content. Deliberately NOT an IntersectionObserver: mounting used to hang
-     off one, so any environment where IO was delayed, throttled or measured a
-     degenerate root left the whole page blank below the hero — sections
-     present in the DOM with zero content in them. Highlighting is allowed to
-     degrade; content is not. */
-  useEffect(() => {
-    const mountedRef = mountedSectionsRef;
-
-    const mountAll = () => {
-      let changed = false;
-      for (const s of sections) {
-        if (!mountedRef.current.has(s.id)) {
-          mountedRef.current.add(s.id);
-          changed = true;
-        }
-      }
-      if (changed) forceRerender((n) => n + 1);
-    };
-
-    const evaluate = () => {
-      const vh = window.innerHeight || document.documentElement.clientHeight;
-
-      // Can't measure the viewport, so we can't reason about what's near it.
-      // Render everything rather than risk showing nothing.
-      if (!vh) {
-        mountAll();
-        return;
-      }
-
-      let changed = false;
-      let nearest = null;
-      let nearestDist = Infinity;
-
-      for (const s of sections) {
-        const el = document.getElementById(s.id);
-        if (!el) continue;
-        const r = el.getBoundingClientRect();
-
-        // Mount anything within about a viewport of the fold, so content is
-        // ready before it is scrolled into view.
-        if (r.top < vh * 1.5 && r.bottom > -vh * 0.5) {
-          if (!mountedRef.current.has(s.id)) {
-            mountedRef.current.add(s.id);
-            changed = true;
-          }
-        }
-
-        if (r.top < vh && r.bottom > 0) {
-          const d = Math.abs((r.top + r.bottom) / 2 - vh / 2);
-          if (d < nearestDist) {
-            nearestDist = d;
-            nearest = s.id;
-          }
-        }
-      }
-
-      if (nearest) setActiveSection(nearest);
-      if (changed) forceRerender((n) => n + 1);
-    };
-
-    // Throttled on a timestamp rather than requestAnimationFrame. rAF stalls
-    // whenever the page is throttled or offscreen, and that stall is exactly
-    // what left sections empty before — the same failure the old
-    // framer-motion reveal had. Six getBoundingClientRect reads at 10Hz is
-    // not worth a dependency that can stop firing.
-    let last = 0;
-    let trailing = 0;
-    const THROTTLE = 100;
-
-    const onScroll = () => {
-      const now = performance.now();
-      const since = now - last;
-      if (since >= THROTTLE) {
-        last = now;
-        evaluate();
-      } else if (!trailing) {
-        trailing = setTimeout(() => {
-          trailing = 0;
-          last = performance.now();
-          evaluate();
-        }, THROTTLE - since);
-      }
-    };
-
-    evaluate();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll, { passive: true });
-
-    // Heartbeat, so the page converges even if scroll events never arrive.
-    // Retires itself once everything is mounted, so it costs nothing on a
-    // healthy page after the first scroll-through.
-    const heartbeat = setInterval(() => {
-      if (mountedRef.current.size >= sections.length) {
-        clearInterval(heartbeat);
-        return;
-      }
-      evaluate();
-    }, 1500);
-
-    // Last resort: if measurement is broken rather than merely slow, a slower
-    // page beats an empty one.
-    const failsafe = setTimeout(() => {
-      if (mountedRef.current.size <= 1) mountAll();
-    }, 4000);
-
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-      clearTimeout(trailing);
-      clearInterval(heartbeat);
-      clearTimeout(failsafe);
-    };
-  }, [sections]);
-
-  /* Drives the hero fade: the nimbus and copy drift off and dissolve as the
-     landing scrolls away. One custom-property write per event — no throttle
-     because the write is trivial, and deliberately not rAF. */
-  useEffect(() => {
-    const root = document.documentElement;
-    let last = -1;
-    const apply = () => {
-      const vh = window.innerHeight || root.clientHeight || 1;
-      const p = Math.min(Math.max(window.scrollY / (vh * 0.62), 0), 1);
-      const fade = 1 - p;
-      if (fade === last) return;
-      last = fade;
-      root.style.setProperty("--hero-fade", String(fade));
-    };
-    apply();
-    window.addEventListener("scroll", apply, { passive: true });
-    window.addEventListener("resize", apply, { passive: true });
-
-    // Scroll events get dropped or coalesced in some environments, which
-    // leaves the hero frozen half-faded. apply() early-returns when nothing
-    // changed, so a settled page does one scrollY read per tick.
-    const heartbeat = setInterval(apply, 200);
-
-    return () => {
-      window.removeEventListener("scroll", apply);
-      window.removeEventListener("resize", apply);
-      clearInterval(heartbeat);
-    };
-  }, []);
-
-  const scrollToSection = (id) => {
-    const element = document.getElementById(id);
-    if (!element) return;
-    element.scrollIntoView({
-      behavior: prefersReduced ? "auto" : "smooth",
-      block: "start",
-    });
-  };
-
-  const navHidden = activeSection === "home";
+  const visibleProjects = showAllProjects ? projects : projects.slice(0, 6);
 
   return (
-    <div className="relative min-h-screen">
-      {/* True zero-WebGL architectural backdrop */}
-      <div className="plain-backdrop" aria-hidden="true" />
+    <div className="plain-site" data-mode="plain">
+      <div className="plain-wrap">
+        <nav className="plain-nav" aria-label="Primary">
+          <div className="plain-nav-links">
+            <a href="#experience">Experience</a>
+            <a href="#projects">Projects</a>
+            <a href="#education">Education</a>
+            <a href="#resume">Resume</a>
+          </div>
+          <div className="plain-nav-modes">
+            <button
+              type="button"
+              className="plain-text-btn"
+              onClick={onSwitchToAlterEgo}
+            >
+              3D AI version
+            </button>
+            <button
+              type="button"
+              className="plain-text-btn"
+              onClick={onOpenGate}
+            >
+              Split view
+            </button>
+          </div>
+        </nav>
 
-      <div className="relative z-20">
-        {sections.map((section) => (
-          <Section
-            key={section.id}
-            id={section.id}
-            bare={section.id === "home" || section.id === "experience"}
-          >
-            {(section.id === "projects" ||
-              isMobile ||
-              isNarrowAtMountRef.current ||
-              mountedSectionsRef.current.has(section.id) ||
-              section.id === "home") && (
-              <>
-                {section.id === "home" && (
-                  <Home onScrollDown={() => scrollToSection("about")} />
-                )}
+        <header className="plain-header">
+          <h1>Abdul Rahman Hussain Siddique</h1>
+          <p className="plain-bio">
+            Software engineer in San Francisco. I work full stack at Blovo
+            Animal Health across React Native, FastAPI, and Supabase. I finished
+            my MS in Computer Science at the University at Buffalo (May 2026),
+            where I also worked as a research aide on log anomaly detection.
+          </p>
+          <div className="plain-links">
+            <a href="mailto:arahmanhs02@gmail.com">arahmanhs02@gmail.com</a>
+            <a
+              href="https://github.com/arhs02"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              GitHub
+            </a>
+            <a
+              href="https://linkedin.com/in/rahman-hussain"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              LinkedIn
+            </a>
+            <a href={resumePdf} target="_blank" rel="noopener noreferrer">
+              Resume (PDF)
+            </a>
+          </div>
+        </header>
 
-                {section.id === "about" && (
-                  <Panel num={section.num} label={section.label}>
-                    <About />
-                  </Panel>
-                )}
+        <main>
+          <section id="experience" className="plain-section">
+            <h2>Experience</h2>
+            <div className="plain-list-stack">
+              {experience.map((role) => {
+                const stint = role.stints[0];
+                const primarySection =
+                  stint?.sections.find((s) => s.title === "At a glance") ||
+                  stint?.sections[0];
+                const extraSections = stint
+                  ? stint.sections.filter((s) => s !== primarySection)
+                  : [];
 
-                {section.id === "experience" && (
-                  <Suspense fallback={<Loading />}>
-                    <ExperienceSectionLazy />
-                  </Suspense>
-                )}
-
-                {section.id === "resume" && (
-                  <Panel num={section.num} label={section.label} wide>
-                    <Suspense fallback={<Loading />}>
-                      <ResumeSectionLazy pdfUrl={resumePdf} showTitle={false} />
-                    </Suspense>
-                  </Panel>
-                )}
-
-                {section.id === "projects" && (
-                  <Panel num={section.num} label={section.label} wide>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                      <Suspense fallback={<Loading />}>
-                        {projects.map((p, i) => (
-                          <ProjectCardLazy
-                            key={p.title}
-                            project={p}
-                            index={i}
-                            onOpenCaseStudy={() => setOpenCaseStudy(p)}
-                          />
-                        ))}
-                      </Suspense>
+                return (
+                  <article key={role.id} className="plain-item">
+                    <div className="plain-row-head">
+                      <div>
+                        <strong>{role.company}</strong>{" "}
+                        <span className="plain-muted">({role.role})</span>
+                      </div>
+                      <span className="plain-date">{stint?.period}</span>
                     </div>
-                  </Panel>
-                )}
 
-                {section.id === "contact" && (
-                  <Panel num={section.num} label={section.label}>
-                    <Contact />
-                  </Panel>
-                )}
-              </>
-            )}
-          </Section>
-        ))}
-      </div>
+                    {primarySection && (
+                      <ul className="plain-bullets">
+                        {primarySection.bullets.map((b, i) => (
+                          <li key={i}>{renderInlineMarkdown(b)}</li>
+                        ))}
+                      </ul>
+                    )}
 
-      {/* Desktop nav */}
-      {/* Kept off the landing so the first screen is scene and nothing else. */}
-      {/* Kept off the landing so the first screen is scene and nothing else.
-          Hiding it with opacity alone left the buttons in the tab order, so
-          keyboard users could focus invisible controls — and aria-hidden over
-          focusable children is its own violation. `inert` removes them from
-          focus, pointer events and the a11y tree together; tabIndex is the
-          fallback for browsers without it. */}
-      <nav
-        className="nav-rail hidden sm:flex fixed right-9 top-1/2 -translate-y-1/2 flex-col gap-6 z-30"
-        data-hidden={navHidden}
-        inert={navHidden}
-      >
-        {sections.map((section) => (
-          <button
-            key={section.id}
-            onClick={() => scrollToSection(section.id)}
-            data-active={activeSection === section.id}
-            className="nav-dot"
-            title={section.label}
-            tabIndex={navHidden ? -1 : 0}
-          >
-            <span className="nav-label">{section.label}</span>
-          </button>
-        ))}
-      </nav>
+                    {extraSections.length > 0 && (
+                      <details className="plain-details">
+                        <summary>More details</summary>
+                        <div className="plain-details-body">
+                          {extraSections.map((sec) => (
+                            <div key={sec.title} className="plain-subsec">
+                              <h3>{sec.title}</h3>
+                              <ul className="plain-bullets">
+                                {sec.bullets.map((b, i) => (
+                                  <li key={i}>{renderInlineMarkdown(b)}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          ))}
+                        </div>
+                      </details>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          </section>
 
-      {/* Mobile nav */}
-      <button
-        onClick={() => setMobileNavOpen((v) => !v)}
-        className="sm:hidden fixed bottom-5 right-5 z-40 veil px-4 py-2.5 text-[11px] tracking-[0.2em] uppercase text-[var(--ink)]"
-      >
-        {mobileNavOpen ? "Close" : "Menu"}
-      </button>
-      {mobileNavOpen && (
-        <div
-          className="sm:hidden fixed bottom-20 right-5 z-40 w-[min(88vw,300px)] veil p-5"
-          role="dialog"
-          aria-label="Sections"
-        >
-          <div className="flex flex-col gap-4">
-            {sections.map((s) => (
-              <button
-                key={s.id}
-                onClick={() => {
-                  setMobileNavOpen(false);
-                  scrollToSection(s.id);
-                }}
-                className="flex items-baseline gap-3 text-left"
-              >
-                <span className="mark" style={{ letterSpacing: "0.2em" }}>
-                  {s.num}
-                </span>
-                <span
-                  className="display text-2xl"
-                  style={{
-                    color:
-                      activeSection === s.id ? "var(--accent)" : "var(--ink)",
-                  }}
+          <section id="projects" className="plain-section">
+            <h2>Projects</h2>
+            <div className="plain-list-stack">
+              {visibleProjects.map((project) => {
+                const hasLive =
+                  project.demoLink && project.demoLink !== "#";
+                const hasRepo =
+                  project.repoLink && project.repoLink !== "#";
+
+                return (
+                  <article key={project.title} className="plain-project">
+                    <div className="plain-row-head">
+                      <div>
+                        <strong>{project.title}</strong>{" "}
+                        <span className="plain-muted">({project.year})</span>
+                      </div>
+                      {(hasLive || hasRepo) && (
+                        <div className="plain-project-links">
+                          {hasLive && (
+                            <a
+                              href={project.demoLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              Live
+                            </a>
+                          )}
+                          {hasRepo && (
+                            <a
+                              href={project.repoLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              GitHub
+                            </a>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    <p className="plain-desc">{project.description}</p>
+
+                    {project.tech && project.tech.length > 0 && (
+                      <p className="plain-tech">{project.tech.join(", ")}</p>
+                    )}
+
+                    {project.caseStudy && (
+                      <details className="plain-details">
+                        <summary>Notes</summary>
+                        <div className="plain-details-body">
+                          {project.caseStudy.problem && (
+                            <div className="plain-subsec">
+                              <h3>Problem</h3>
+                              <p>{project.caseStudy.problem}</p>
+                            </div>
+                          )}
+                          {project.caseStudy.approach && (
+                            <div className="plain-subsec">
+                              <h3>Approach</h3>
+                              {project.caseStudy.approach
+                                .split("\n\n")
+                                .map((para, i) => (
+                                  <p key={i}>{renderInlineMarkdown(para)}</p>
+                                ))}
+                            </div>
+                          )}
+                          {project.caseStudy.results?.length > 0 && (
+                            <div className="plain-subsec">
+                              <h3>Results</h3>
+                              <ul className="plain-bullets">
+                                {project.caseStudy.results.map((r, i) => (
+                                  <li key={i}>{renderInlineMarkdown(r)}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                        </div>
+                      </details>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+
+            {projects.length > 6 && (
+              <div className="plain-more-wrap">
+                <button
+                  type="button"
+                  className="plain-text-btn"
+                  onClick={() => setShowAllProjects((v) => !v)}
                 >
-                  {s.label}
-                </span>
+                  {showAllProjects
+                    ? "Show fewer"
+                    : `Show all ${projects.length} projects`}
+                </button>
+              </div>
+            )}
+          </section>
+
+          <section id="education" className="plain-section">
+            <h2>Education</h2>
+            <div className="plain-list-stack plain-compact-stack">
+              <div className="plain-row-head">
+                <div>
+                  <strong>University at Buffalo, SUNY</strong>{" "}
+                  <span className="plain-muted">
+                    — MS, Computer Science and Engineering
+                  </span>
+                </div>
+                <span className="plain-date">May 2026</span>
+              </div>
+              <div className="plain-row-head">
+                <div>
+                  <strong>Osmania University</strong>{" "}
+                  <span className="plain-muted">
+                    — BE, Information Technology
+                  </span>
+                </div>
+                <span className="plain-date">Jun 2024</span>
+              </div>
+            </div>
+
+            <h2 className="plain-h2-spaced">Skills</h2>
+            <div className="plain-skills">
+              {SKILL_GROUPS.map((group) => (
+                <p key={group.label}>
+                  <strong>{group.label}:</strong> {group.items}
+                </p>
+              ))}
+            </div>
+          </section>
+
+          <section id="resume" className="plain-section">
+            <h2>Resume</h2>
+            <div className="plain-links">
+              <a href={resumePdf} download="Rahman_Hussain_Resume.pdf">
+                Download PDF
+              </a>
+              <a href={resumePdf} target="_blank" rel="noopener noreferrer">
+                Open in new tab
+              </a>
+              <button
+                type="button"
+                className="plain-text-btn"
+                onClick={() => setShowPdfPreview((v) => !v)}
+              >
+                {showPdfPreview ? "Hide PDF preview" : "Preview PDF inline"}
               </button>
-            ))}
+            </div>
+            {showPdfPreview && (
+              <div className="plain-pdf-preview">
+                <Suspense fallback={<p className="plain-muted">Loading PDF...</p>}>
+                  <ResumeSectionLazy pdfUrl={resumePdf} showTitle={false} />
+                </Suspense>
+              </div>
+            )}
+          </section>
+        </main>
+
+        <footer className="plain-footer">
+          <div className="plain-footer-links">
+            <a href="mailto:arahmanhs02@gmail.com">arahmanhs02@gmail.com</a>
+            <a
+              href="https://github.com/arhs02"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              GitHub
+            </a>
+            <a
+              href="https://linkedin.com/in/rahman-hussain"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              LinkedIn
+            </a>
           </div>
-        </div>
-      )}
-
-      <div className="fixed left-5 bottom-5 z-40 flex items-center gap-2">
-        <button
-          type="button"
-          onClick={onSwitchToAlterEgo}
-          className="rounded-full border border-white/15 bg-[#0a1018]/90 px-4 py-2 font-mono text-[11px] uppercase tracking-[0.16em] text-stone-100 transition-colors hover:border-[#e2b878]/50 hover:text-[#e2b878]"
-        >
-          AI Experience
-        </button>
-        <button
-          type="button"
-          onClick={onOpenGate}
-          className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#0a1018]/90 px-3.5 py-2 font-mono text-[11px] uppercase tracking-[0.14em] text-stone-300 transition-colors hover:border-[#e2b878]/50 hover:text-[#e2b878]"
-        >
-          Split View
-        </button>
-      </div>
-
-      <Suspense fallback={null}>
-        <CaseStudyLazy
-          project={openCaseStudy}
-          onClose={() => setOpenCaseStudy(null)}
-          theme="dark"
-        />
-      </Suspense>
-    </div>
-  );
-}
-
-/* ============================================================
-   Chrome
-   ============================================================ */
-
-function Loading() {
-  return <div className="mark py-16 text-center">Loading</div>;
-}
-
-/* Every section except the hero sits on a paper veil so text stays
-   readable over whatever the sky happens to be doing behind it. */
-function Panel({ num, label, wide, children }) {
-  return (
-    <div className={`mx-auto w-full ${wide ? "max-w-6xl" : "max-w-3xl"}`}>
-      <div className="veil px-6 py-10 sm:px-12 sm:py-14">
-        <div className="stagger">
-          <div className="mb-10 flex items-baseline gap-4">
-            <span className="mark">{num}</span>
-            <span className="hairline flex-1" />
-            <span className="display text-3xl sm:text-4xl text-[var(--ink)]">
-              {label}
-            </span>
+          <div className="plain-footer-modes">
+            <button
+              type="button"
+              className="plain-text-btn"
+              onClick={onSwitchToAlterEgo}
+            >
+              Switch to 3D AI version
+            </button>
+            <button
+              type="button"
+              className="plain-text-btn"
+              onClick={onOpenGate}
+            >
+              Split view
+            </button>
           </div>
-          <div>{children}</div>
-        </div>
+        </footer>
       </div>
     </div>
-  );
-}
-
-/* ============================================================
-   Hero
-   ============================================================ */
-
-function Home({ onScrollDown }) {
-  return (
-    <div className="relative flex min-h-screen w-full flex-col items-center text-center animate-fade-in">
-      {/* The scene puts the waterline around mid-height; copy sits cleanly above it. */}
-      <div className="hero-copy w-full px-6 pt-[9vh] sm:px-28">
-        <p
-          className="font-mono mb-6 text-[10px] sm:text-[11px] text-[#e2b878]"
-          style={{ letterSpacing: "0.34em", textTransform: "uppercase" }}
-        >
-          Software &amp; AI Engineer · San Francisco
-        </p>
-
-        <h1 className="display on-sky text-[clamp(2.6rem,7.5vw,6.5rem)]">
-          Abdul Rahman
-          <br />
-          <span className="display-em text-[#e2b878]">Hussain Siddique</span>
-        </h1>
-
-        <p className="hero-tagline">
-          I build systems that carry real traffic — order pipelines, telehealth
-          platforms, and log anomaly detection that stays up when it matters.
-        </p>
-      </div>
-
-      <button
-        onClick={onScrollDown}
-        className="drift hero-fade-el absolute bottom-12 flex flex-col items-center gap-3"
-        aria-label="Scroll to about"
-      >
-        <span
-          className="on-sky-dim text-[9px]"
-          style={{ letterSpacing: "0.4em", textTransform: "uppercase" }}
-        >
-          Scroll
-        </span>
-        <span className="block h-10 w-px bg-white/50" />
-      </button>
-    </div>
-  );
-}
-
-/* ============================================================
-   Sections
-   ============================================================ */
-
-function About() {
-  return (
-    <div className="space-y-12">
-      <p className="display text-xl sm:text-2xl leading-snug text-[var(--ink)]">
-        Software engineer with an MS in Computer Science and Engineering from
-        UB SUNY. Currently a Full Stack Engineer at Blovo Animal Health, owning
-        launch stability across React Native, FastAPI, and Supabase. Previously a
-        research aide at the SUNY Research Foundation designing a two-tier log
-        anomaly detector on small language models — work continued as L-GRIP —
-        shipped a urology telehealth platform with an LLM + RAG diagnosis-assist
-        tool at Youro, and owned the order and payments system at Goodz, a
-        340-vendor marketplace.
-      </p>
-
-      <div>
-        <h3 className="mark mb-5">Toolkit</h3>
-        <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-[var(--ink-dim)]">
-          {[
-            "Python",
-            "PyTorch",
-            "Node.js",
-            "FastAPI",
-            "Spring Boot",
-            "PostgreSQL",
-            "Supabase",
-            "Redis",
-            "Kafka",
-            "Docker",
-            "React / React Native",
-            "Expo",
-            "TypeScript",
-            "LangChain / RAG",
-            "FAISS",
-            "AWS",
-            "Neo4j",
-            "Sentry",
-            "pytest",
-          ].map((s) => (
-            <span key={s}>{s}</span>
-          ))}
-        </div>
-      </div>
-
-      <div>
-        <h3 className="mark mb-5">Education</h3>
-        <ul className="space-y-4 text-sm text-[var(--ink-dim)]">
-          <li className="flex flex-wrap items-baseline justify-between gap-2">
-            <span>
-              <span className="text-[var(--ink)]">
-                University at Buffalo, SUNY
-              </span>{" "}
-              — MS, Computer Science and Engineering
-            </span>
-            <span className="mark">May 2026</span>
-          </li>
-          <li className="flex flex-wrap items-baseline justify-between gap-2">
-            <span>
-              <span className="text-[var(--ink)]">Osmania University</span> —
-              BE, Information Technology
-            </span>
-            <span className="mark">Jun 2024</span>
-          </li>
-        </ul>
-      </div>
-
-      <div className="flex flex-wrap gap-3">
-        <a href={resumePdf} className="btn-solid px-5 py-2.5">
-          Resume
-        </a>
-        <a href="mailto:arahmanhs02@gmail.com" className="btn-line px-5 py-2.5">
-          Email
-        </a>
-        <a
-          href="https://github.com/arhs02"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="btn-line px-5 py-2.5"
-        >
-          GitHub
-        </a>
-      </div>
-    </div>
-  );
-}
-
-function Contact() {
-  const links = [
-    {
-      href: "mailto:arahmanhs02@gmail.com",
-      Icon: FaEnvelope,
-      label: "Email",
-      sub: "arahmanhs02@gmail.com",
-    },
-    {
-      href: "https://linkedin.com/in/rahman-hussain",
-      Icon: FaLinkedin,
-      label: "LinkedIn",
-      sub: "/in/rahman-hussain",
-    },
-    {
-      href: "https://github.com/arhs02",
-      Icon: FaGithub,
-      label: "GitHub",
-      sub: "/arhs02",
-    },
-  ];
-
-  return (
-    <div>
-      <p className="display text-2xl sm:text-3xl mb-10 text-[var(--ink)]">
-        Always glad to talk about{" "}
-        <span className="display-em">systems</span>
-        <span>, or anything you are building.</span>
-      </p>
-      <div className="divide-y" style={{ borderColor: "var(--line)" }}>
-        {links.map(({ href, Icon, label, sub }) => (
-          <a
-            key={label}
-            href={href}
-            target={href.startsWith("mailto") ? undefined : "_blank"}
-            rel="noopener noreferrer"
-            className="group flex items-center gap-5 py-5"
-            style={{ borderTop: "1px solid var(--line)" }}
-          >
-            <Icon
-              size={16}
-              className="shrink-0 text-[var(--ink-faint)] transition-colors group-hover:text-[var(--accent)]"
-            />
-            <span className="display text-2xl text-[var(--ink)] transition-colors group-hover:text-[var(--accent)]">
-              {label}
-            </span>
-            <span className="ml-auto text-xs text-[var(--ink-faint)]">
-              {sub}
-            </span>
-          </a>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/* ============================================================
-   Section wrapper
-   ============================================================ */
-
-function Section({ id, children, bare }) {
-  const ref = useRef(null);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-
-    // Whatever happens with the observer, this section becomes visible.
-    const failsafe = setTimeout(() => {
-      el.setAttribute("data-inview", "true");
-    }, 2500);
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          el.setAttribute("data-inview", "true");
-          observer.disconnect();
-          clearTimeout(failsafe);
-        }
-      },
-      { rootMargin: "0px 0px -10% 0px" },
-    );
-    observer.observe(el);
-
-    return () => {
-      observer.disconnect();
-      clearTimeout(failsafe);
-    };
-  }, []);
-
-  return (
-    <section
-      ref={ref}
-      id={id}
-      className={
-        bare
-          ? "reveal min-h-screen"
-          : "reveal min-h-screen flex items-center px-5 sm:pl-10 sm:pr-24 lg:pl-20 lg:pr-28 py-28"
-      }
-      data-inview={bare ? "true" : undefined}
-    >
-      {children}
-    </section>
   );
 }
 
