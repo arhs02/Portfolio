@@ -1,5 +1,6 @@
 import experience from "../data/experience.js";
 import projects from "../data/projects.js";
+import { getWasmEngineExports, isWasmEngineReady } from "../wasm/engineBridge.js";
 
 export const PROFILE = {
   name: "Rahman Hussain",
@@ -25,7 +26,7 @@ export const PROFILE = {
   skillGroups: [
     {
       group: "Languages",
-      items: ["TypeScript", "JavaScript", "Python", "Java", "SQL"],
+      items: ["TypeScript", "JavaScript", "Python", "Rust", "WebAssembly", "Java", "SQL"],
     },
     {
       group: "Frontend & Mobile",
@@ -150,11 +151,61 @@ for (const doc of CORPUS) {
   }
 }
 
+let wasmSearchIndex = null;
+let lastSearchTelemetry = { backend: "js-fallback", retrievalUs: 0 };
+
+function ensureWasmSearchIndex() {
+  const exports = getWasmEngineExports();
+  if (!exports) return null;
+  if (wasmSearchIndex && wasmSearchIndex.doc_count() === CORPUS.length) {
+    return wasmSearchIndex;
+  }
+
+  const engine = new exports.PortfolioSearchEngine();
+  for (const doc of CORPUS) {
+    engine.add_document(doc.id, doc.title, doc.text);
+  }
+  wasmSearchIndex = engine;
+  return wasmSearchIndex;
+}
+
+export function getLastSearchTelemetry() {
+  return lastSearchTelemetry;
+}
+
 /**
- * Client-side BM25 + substring boost hybrid search over the portfolio corpus.
- * Runs 100% locally in-browser at $0 cost.
+ * Hybrid BM25 + substring search over the portfolio corpus.
+ * Runs via compiled Rust/WebAssembly once booted (microsecond telemetry),
+ * with transparent synchronous JS fallback in jsdom or prior to WASM ready.
  */
 export function searchKnowledge(query, topK = 5) {
+  const startUs = typeof performance !== "undefined" ? performance.now() * 1000 : 0;
+
+  if (isWasmEngineReady()) {
+    try {
+      const engine = ensureWasmSearchIndex();
+      if (engine) {
+        const flat = engine.search_indices(String(query || ""), topK);
+        const hits = [];
+        for (let i = 0; i + 1 < flat.length; i += 2) {
+          const docIdx = Math.round(flat[i]);
+          const doc = CORPUS[docIdx];
+          if (doc) {
+            hits.push({ doc, score: flat[i + 1] });
+          }
+        }
+        const elapsedUs =
+          typeof performance !== "undefined"
+            ? Math.max(1, Math.round(performance.now() * 1000 - startUs))
+            : 0;
+        lastSearchTelemetry = { backend: "rust-wasm", retrievalUs: elapsedUs };
+        return hits;
+      }
+    } catch {
+      wasmSearchIndex = null;
+    }
+  }
+
   const qTokens = tokenize(query);
   const rawLower = String(query || "").toLowerCase();
   const k1 = 1.4;
@@ -195,9 +246,16 @@ export function searchKnowledge(query, topK = 5) {
     return { doc, score };
   });
 
-  return scored
+  const hits = scored
     .sort((a, bScore) => bScore.score - a.score)
     .slice(0, topK);
+
+  const elapsedUs =
+    typeof performance !== "undefined"
+      ? Math.max(1, Math.round(performance.now() * 1000 - startUs))
+      : 0;
+  lastSearchTelemetry = { backend: "js-fallback", retrievalUs: elapsedUs };
+  return hits;
 }
 
 export function getAllProjects() {

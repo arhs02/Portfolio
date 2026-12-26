@@ -25,7 +25,7 @@ function ProjectCard({ project, index, onOpenCaseStudy }) {
   return (
     <article className="veil veil-lift flex flex-col text-left overflow-hidden">
       {/* Banner */}
-      <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-[var(--line)] bg-[rgba(38,48,60,0.05)]">
+      <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-[var(--line)] bg-white/[0.03]">
         {showImage ? (
           <ResponsiveImage
             src={image}
@@ -38,14 +38,48 @@ function ProjectCard({ project, index, onOpenCaseStudy }) {
             onError={() => setImageBroken(true)}
           />
         ) : (
-          /* No image: a technical hatch pattern instead of a stock photo. */
+          /* No image: bespoke architectural typographic cover instead of blank hatches. */
           <div
-            className="h-full w-full"
+            className="relative flex h-full w-full flex-col justify-between overflow-hidden p-5"
             style={{
-              backgroundImage:
- "repeating-linear-gradient(45deg, var(--line-soft) 0 1px, transparent 1px 10px)",
+              background:
+                "radial-gradient(circle at 82% 20%, rgba(226, 184, 120, 0.14), transparent 58%), linear-gradient(155deg, rgba(16, 24, 36, 0.96) 0%, rgba(8, 12, 19, 0.98) 100%)",
             }}
-          />
+          >
+            <div
+              className="pointer-events-none absolute inset-0 opacity-25"
+              style={{
+                backgroundImage:
+                  "linear-gradient(to right, rgba(244,241,234,0.12) 1px, transparent 1px), linear-gradient(to bottom, rgba(244,241,234,0.12) 1px, transparent 1px)",
+                backgroundSize: "28px 28px",
+              }}
+            />
+            <div className="relative z-10 flex items-center justify-between gap-2">
+              <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#e2b878]/90">
+                {status || "Project"}
+              </span>
+              {year && (
+                <span className="rounded-full border border-white/15 bg-black/30 px-2.5 py-0.5 font-mono text-[10px] text-stone-300">
+                  {year}
+                </span>
+              )}
+            </div>
+            <div className="relative z-10 flex items-end justify-between gap-3">
+              <span className="display text-4xl leading-none text-stone-100/85">
+                {idx}
+              </span>
+              <div className="flex flex-wrap justify-end gap-1.5">
+                {tech.slice(0, 3).map((t) => (
+                  <span
+                    key={t}
+                    className="rounded border border-white/15 bg-white/[0.06] px-2 py-0.5 font-mono text-[9.5px] tracking-wide text-stone-200"
+                  >
+                    {t}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
         )}
 
       </div>
@@ -73,7 +107,7 @@ function ProjectCard({ project, index, onOpenCaseStudy }) {
           {tech.map((t) => (
             <span
               key={t}
-              className="text-[10px] tracking-wide px-1.5 py-0.5 border border-[var(--line)] text-[var(--ink-faint)]"
+              className="rounded-md border border-[var(--line)] bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] tracking-wide text-[var(--ink-dim)]"
             >
               {t}
             </span>

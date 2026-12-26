@@ -16,30 +16,120 @@ export function canUseHostApi() {
   return import.meta.env.PROD && !isLocal && !isGitHubPages;
 }
 
-export async function callHostApi({ mode, message, viewportContext, corpusContext }) {
+async function readSseStream(res, onToken) {
+  const reader = res.body?.getReader?.();
+  if (!reader) return null;
+
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let accumulated = "";
+  let finalPayload = null;
+
+  const processLine = (rawLine) => {
+    const line = rawLine.replace(/\r$/, "").trim();
+    if (!line || !line.startsWith("data:")) return;
+    const jsonStr = line.slice(5).trim();
+    if (!jsonStr || jsonStr === "[DONE]") return;
+
+    let payload;
+    try {
+      payload = JSON.parse(jsonStr);
+    } catch {
+      return;
+    }
+
+    if (typeof payload.token === "string") {
+      accumulated += payload.token;
+      if (typeof onToken === "function") {
+        onToken(accumulated);
+      }
+    }
+
+    if (payload.done) {
+      if (payload.ok === false) {
+        finalPayload = null;
+      } else {
+        const reply =
+          typeof payload.reply === "string" ? payload.reply : accumulated;
+        finalPayload = {
+          ok: payload.ok ?? true,
+          provider: payload.provider,
+          reply,
+          action: payload.action || { type: "none" },
+        };
+      }
+    }
+  };
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer +=
+      typeof value === "string"
+        ? value
+        : decoder.decode(value, { stream: true });
+
+    let newlineIdx;
+    while ((newlineIdx = buffer.indexOf("\n")) !== -1) {
+      const line = buffer.slice(0, newlineIdx);
+      buffer = buffer.slice(newlineIdx + 1);
+      processLine(line);
+    }
+  }
+
+  // Flush any multi-byte UTF-8 tail and final line lacking a trailing newline at EOF
+  buffer += decoder.decode();
+  if (buffer.trim()) {
+    for (const line of buffer.split("\n")) {
+      processLine(line);
+    }
+  }
+
+  return finalPayload?.reply ? finalPayload : null;
+}
+
+export async function callHostApi({
+  mode,
+  message,
+  viewportContext,
+  corpusContext,
+  stream = false,
+  onToken,
+} = {}) {
   if (!canUseHostApi()) return null;
 
   const endpoint = import.meta.env?.VITE_HOST_API_URL || "/api/host";
-  try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 5500);
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 5500);
 
+  try {
     const res = await fetch(endpoint, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        Accept: stream ? "text/event-stream, application/json" : "application/json",
+      },
       signal: controller.signal,
       body: JSON.stringify({
         mode,
         message,
         viewportContext,
         corpusContext,
+        stream: Boolean(stream),
       }),
     });
 
-    clearTimeout(timeoutId);
+    const contentType = (res.headers.get("content-type") || "").toLowerCase();
+    if (!res.ok) {
+      serverRouteDisabled = true;
+      return null;
+    }
 
-    const contentType = res.headers.get("content-type") || "";
-    if (!res.ok || !contentType.includes("application/json")) {
+    if (contentType.includes("text/event-stream")) {
+      return await readSseStream(res, onToken);
+    }
+
+    if (!contentType.includes("application/json")) {
       serverRouteDisabled = true;
       return null;
     }
@@ -49,5 +139,7 @@ export async function callHostApi({ mode, message, viewportContext, corpusContex
     return data;
   } catch {
     return null;
+  } finally {
+    clearTimeout(timeoutId);
   }
 }

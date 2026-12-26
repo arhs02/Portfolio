@@ -1,16 +1,19 @@
 /**
- * $0 Browser-native Web Speech STT (SpeechRecognition) & TTS (SpeechSynthesis).
- * Automatically falls back to timed silent viseme playback when muted or unsupported.
+ * $0 Real-voice audio engine + Web Speech STT recognition.
+ *
+ * Silent by default: synthetic browser TTS has been permanently removed.
+ * Looks up real recorded audio clips (IndexedDB Voice Studio or static
+ * public/audio/manifest.json) only when the visitor explicitly unmutes,
+ * driving real-time 3D jaw/lip visemes via Web Audio AnalyserNode + Rust/WASM
+ * RMS envelope extraction. When muted or no clip exists, shows timed callouts silently.
  */
+
+import { resolveVoiceClipUrl } from "./voiceStudioStore.js";
+import { getWasmEngineExports, isWasmEngineReady } from "../wasm/engineBridge.js";
 
 export function isSpeechRecognitionSupported() {
   if (typeof window === "undefined") return false;
   return Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
-}
-
-export function isSpeechSynthesisSupported() {
-  if (typeof window === "undefined") return false;
-  return "speechSynthesis" in window && typeof window.SpeechSynthesisUtterance !== "undefined";
 }
 
 export function createSpeechRecognizer({ onInterim, onResult, onError, onEnd }) {
@@ -49,24 +52,115 @@ export function createSpeechRecognizer({ onInterim, onResult, onError, onEnd }) 
   return recognition;
 }
 
-function pickJarvisVoice(voices) {
-  if (!voices || voices.length === 0) return null;
-  const preferred = [
-    (v) => /en[-_](GB|US)/i.test(v.lang) && /daniel|oliver|ryan|google uk english male|alex|samantha|natural/i.test(v.name),
-    (v) => /en[-_](GB|US)/i.test(v.lang) && !v.localService,
-    (v) => /^en/i.test(v.lang),
-  ];
-  for (const matcher of preferred) {
-    const found = voices.find(matcher);
-    if (found) return found;
+function playClipWithLipSync(resolved, visemeController, readingMs, onFinish) {
+  let disposed = false;
+  let audio = null;
+  let audioCtx = null;
+  let analyserRaf = 0;
+  let safetyTimer = null;
+
+  const cleanup = () => {
+    if (disposed) return;
+    disposed = true;
+    if (safetyTimer) clearTimeout(safetyTimer);
+    if (analyserRaf) cancelAnimationFrame(analyserRaf);
+    visemeController?.setExternalAmplitude?.(null);
+    if (audio) {
+      try {
+        audio.pause();
+        audio.src = "";
+      } catch {
+        // Ignore cleanup errors
+      }
+    }
+    if (audioCtx) {
+      try {
+        audioCtx.close?.();
+      } catch {
+        // Ignore AudioContext close errors
+      }
+    }
+    if (resolved.isObjectUrl && typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+      try {
+        URL.revokeObjectURL(resolved.url);
+      } catch {
+        // Ignore revoke errors
+      }
+    }
+  };
+
+  const finishOnce = () => {
+    if (disposed) return;
+    cleanup();
+    onFinish();
+  };
+
+  try {
+    audio = new window.Audio(resolved.url);
+    audio.crossOrigin = "anonymous";
+
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (AudioCtx) {
+      try {
+        audioCtx = new AudioCtx();
+        const source = audioCtx.createMediaElementSource(audio);
+        const analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 256;
+        source.connect(analyser);
+        analyser.connect(audioCtx.destination);
+        const bins = new Uint8Array(analyser.frequencyBinCount);
+
+        const tick = () => {
+          if (disposed) return;
+          analyser.getByteTimeDomainData(bins);
+          let amp = 0;
+          const wasm = isWasmEngineReady() ? getWasmEngineExports() : null;
+          if (wasm?.compute_rms_envelope) {
+            amp = wasm.compute_rms_envelope(bins, 3.4);
+          } else {
+            let sumSq = 0;
+            for (let i = 0; i < bins.length; i++) {
+              const norm = (bins[i] - 128) / 128;
+              sumSq += norm * norm;
+            }
+            const rms = Math.sqrt(sumSq / bins.length);
+            amp = Math.min(1, rms * 3.4);
+          }
+          visemeController?.setExternalAmplitude?.(amp);
+          analyserRaf = requestAnimationFrame(tick);
+        };
+        analyserRaf = requestAnimationFrame(tick);
+      } catch {
+        // Play cleanly even if Web Audio analyser cannot attach
+      }
+    }
+
+    audio.onended = finishOnce;
+    audio.onerror = finishOnce;
+    safetyTimer = setTimeout(finishOnce, Math.max(readingMs + 8000, 22000));
+
+    const playPromise = audio.play?.();
+    if (playPromise && typeof playPromise.catch === "function") {
+      playPromise.catch(() => {
+        // Autoplay blocked -> keep callout visible silently for readingMs
+        if (!disposed) {
+          if (safetyTimer) clearTimeout(safetyTimer);
+          safetyTimer = setTimeout(finishOnce, readingMs);
+        }
+      });
+    }
+  } catch {
+    safetyTimer = setTimeout(finishOnce, readingMs);
   }
-  return voices[0];
+
+  return cleanup;
 }
 
 export function speakWithVisemes({
   text,
+  clipId = null,
   visemeController,
-  muted = false,
+  muted = true,
   onStart,
   onDone,
 }) {
@@ -78,94 +172,76 @@ export function speakWithVisemes({
 
   let cancelled = false;
   let fallbackTimer = null;
+  let stopAudioClip = null;
 
   const finish = () => {
     if (cancelled) return;
     cancelled = true;
     if (fallbackTimer) clearTimeout(fallbackTimer);
-    visemeController?.stop();
+    stopAudioClip?.();
+    visemeController?.stop?.();
     onDone?.();
   };
 
-  const startedAt = performance.now();
-  visemeController?.start(cleanText);
+  visemeController?.start?.(cleanText);
   onStart?.();
 
-  // Comfortable natural reading/speaking duration so the visitor can follow along
   const readingMs = Math.min(
-    Math.max(cleanText.length * 64, 4200),
-    14000,
+    Math.max(cleanText.length * 58, 3200),
+    10000,
   );
 
-  if (muted || !isSpeechSynthesisSupported()) {
+  // Silent callout/viseme mode when muted or before any human recording exists
+  if (muted) {
     fallbackTimer = setTimeout(finish, readingMs);
     return () => {
       cancelled = true;
       if (fallbackTimer) clearTimeout(fallbackTimer);
-      visemeController?.stop();
+      visemeController?.stop?.();
     };
   }
 
-  try {
-    window.speechSynthesis.cancel();
-    const utterance = new window.SpeechSynthesisUtterance(cleanText);
-    const voices = window.speechSynthesis.getVoices();
-    const chosen = pickJarvisVoice(voices);
-    if (chosen) utterance.voice = chosen;
-    utterance.rate = 0.92;
-    utterance.pitch = 0.96;
-
-    const completeOrPace = () => {
-      if (cancelled) return;
-      const elapsed = performance.now() - startedAt;
-      // Guard against premature onend/onerror events (e.g. blocked audio or headless speech errors)
-      if (elapsed < 700) {
-        if (fallbackTimer) clearTimeout(fallbackTimer);
-        fallbackTimer = setTimeout(
-          finish,
-          Math.max(readingMs - elapsed, 1500),
-        );
-        return;
-      }
-      finish();
-    };
-
-    utterance.onboundary = (event) => {
-      if (!cancelled && typeof event.charIndex === "number") {
-        visemeController?.syncCharIndex(event.charIndex);
-      }
-    };
-    utterance.onend = completeOrPace;
-    utterance.onerror = () => {
-      if (cancelled) return;
-      const elapsed = performance.now() - startedAt;
-      if (fallbackTimer) clearTimeout(fallbackTimer);
-      fallbackTimer = setTimeout(
-        finish,
-        Math.max(readingMs - elapsed, 1500),
-      );
-    };
-
-    // Safety timer in case a browser swallows onend
-    fallbackTimer = setTimeout(finish, Math.max(readingMs + 6000, 20000));
-    window.speechSynthesis.speak(utterance);
-
-    return () => {
-      cancelled = true;
-      if (fallbackTimer) clearTimeout(fallbackTimer);
-      try {
-        window.speechSynthesis.cancel();
-      } catch {
-        // Ignore browser speech cancel errors
-      }
-      visemeController?.stop();
-    };
-  } catch {
+  const startSilentFallback = () => {
+    if (cancelled) return;
     fallbackTimer = setTimeout(finish, readingMs);
+  };
+
+  // Prefer real recorded audio clip (IndexedDB local recording or static public/audio clip)
+  if (clipId && typeof window !== "undefined" && typeof window.Audio === "function") {
+    resolveVoiceClipUrl(clipId)
+      .then((resolved) => {
+        if (cancelled) {
+          if (resolved?.isObjectUrl && typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+            try {
+              URL.revokeObjectURL(resolved.url);
+            } catch {
+              // Ignore revoke errors
+            }
+          }
+          return;
+        }
+        if (resolved?.url) {
+          stopAudioClip = playClipWithLipSync(resolved, visemeController, readingMs, finish);
+          return;
+        }
+        startSilentFallback();
+      })
+      .catch(() => {
+        startSilentFallback();
+      });
+
     return () => {
       cancelled = true;
       if (fallbackTimer) clearTimeout(fallbackTimer);
-      visemeController?.stop();
+      stopAudioClip?.();
+      visemeController?.stop?.();
     };
   }
+
+  startSilentFallback();
+  return () => {
+    cancelled = true;
+    if (fallbackTimer) clearTimeout(fallbackTimer);
+    visemeController?.stop?.();
+  };
 }

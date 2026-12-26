@@ -37,8 +37,9 @@ function safeJsonParse(raw) {
 function buildSystemInstruction(mode) {
   const base = [
     "You are Abdul Rahman Hussain Siddique speaking directly to a visitor on your personal portfolio.",
-    "Speak naturally in first person ('I', 'my') in a calm, concise editorial tone (1 to 3 short spoken sentences max — never bullet lists or markdown).",
-    "Ground every factual claim strictly in the retrieved portfolio context and viewport context provided.",
+    "Speak casually and naturally in first person ('I', 'my'), like a human introducing his own site in 1 to 2 short lines max (no bullet lists, no hyphens/em-dash padding, no sales fluff).",
+    "Do not recite every metric or bullet already written on the card. Give the quick idea and point the visitor to the card or case study if they want details.",
+    "Ground every factual claim strictly in the provided context.",
     "STRICT RULE: For Blovo Animal Health, NEVER mention any external URLs, repo names, internal app names, or colleague names.",
     "Respond strictly as JSON matching: { \"reply\": string, \"action\": { \"type\": \"none\" | \"navigate\" | \"highlight_checkpoint\" | \"open_case_study\" | \"start_tour\", \"target\": string, \"label\": string } }.",
   ];
@@ -98,6 +99,47 @@ async function callGroq(systemPrompt, userPrompt, apiKey) {
   return safeJsonParse(raw);
 }
 
+function chunkReplyWords(text, groupSize = 2) {
+  const tokens = String(text || "").match(/\S+\s*/g);
+  if (!tokens || tokens.length === 0) return [String(text || "")];
+  const chunks = [];
+  for (let i = 0; i < tokens.length; i += groupSize) {
+    chunks.push(tokens.slice(i, i + groupSize).join(""));
+  }
+  return chunks;
+}
+
+function sendSseStream(res, { provider, reply, action }) {
+  if (typeof res.status === "function") {
+    res.status(200);
+  } else {
+    res.statusCode = 200;
+  }
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Cache-Control", "no-cache, no-transform");
+  res.setHeader("Connection", "keep-alive");
+  if (typeof res.flushHeaders === "function") {
+    res.flushHeaders();
+  }
+
+  const writeEvent = (payload) => {
+    res.write(`data: ${JSON.stringify(payload)}\n\n`);
+  };
+
+  for (const chunk of chunkReplyWords(reply)) {
+    writeEvent({ token: chunk });
+  }
+
+  writeEvent({
+    done: true,
+    ok: true,
+    provider,
+    reply,
+    action,
+  });
+  return res.end();
+}
+
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
@@ -129,6 +171,11 @@ export default async function handler(req, res) {
   const message = String(body.message || "").slice(0, 600);
   const viewportContext = body.viewportContext || {};
   const corpusContext = String(body.corpusContext || "").slice(0, 3200);
+  const wantsStream =
+    body.stream === true ||
+    (body.stream !== false &&
+      typeof req.headers?.accept === "string" &&
+      req.headers.accept.includes("text/event-stream"));
 
   const systemPrompt = buildSystemInstruction(mode);
   const userPrompt = [
@@ -153,11 +200,18 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: false, fallback: true, reason: "upstream_empty" });
     }
 
+    const reply = parsed.reply.trim();
+    const action = parsed.action || { type: "none" };
+
+    if (wantsStream) {
+      return sendSseStream(res, { provider, reply, action });
+    }
+
     return res.status(200).json({
       ok: true,
       provider,
-      reply: parsed.reply.trim(),
-      action: parsed.action || { type: "none" },
+      reply,
+      action,
     });
   } catch {
     return res.status(200).json({ ok: false, fallback: true, reason: "upstream_error" });

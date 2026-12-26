@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { motion as Motion, AnimatePresence } from "framer-motion";
 import {
   FiArrowRight,
   FiArrowUp,
+  FiCpu,
   FiMessageCircle,
   FiMic,
   FiMicOff,
@@ -11,6 +12,13 @@ import {
   FiVolume2,
   FiVolumeX,
 } from "react-icons/fi";
+
+function formatClock() {
+  return new Date().toLocaleTimeString([], {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
 
 export default function IPhoneChatWindow({
   messages,
@@ -28,9 +36,17 @@ export default function IPhoneChatWindow({
   collapsed,
   onToggleCollapse,
   onToggleSettings,
+  brainOpen = false,
+  onToggleBrain,
 }) {
   const [input, setInput] = useState("");
+  const [clockLabel, setClockLabel] = useState(formatClock);
   const scrollRef = useRef(null);
+
+  useEffect(() => {
+    const id = setInterval(() => setClockLabel(formatClock()), 30000);
+    return () => clearInterval(id);
+  }, []);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -84,7 +100,7 @@ export default function IPhoneChatWindow({
       <div className="ae-iphone-bezel">
         {/* Top bar + Minimal Dynamic Island */}
         <div className="ae-iphone-top">
-          <span className="ae-iphone-time">9:41</span>
+          <span className="ae-iphone-time">{clockLabel}</span>
 
           <div
             className={`ae-dynamic-island ${
@@ -127,6 +143,16 @@ export default function IPhoneChatWindow({
               aria-label={muted ? "Unmute voice" : "Mute voice"}
             >
               {muted ? <FiVolumeX size={12} /> : <FiVolume2 size={12} />}
+            </button>
+            <button
+              type="button"
+              onClick={() => onToggleBrain?.()}
+              className={`ae-icon-btn ${brainOpen ? "ae-icon-btn--active" : ""}`}
+              title="Inspect RAG & tool-call trace"
+              aria-label="Inspect AI brain"
+              aria-pressed={Boolean(brainOpen)}
+            >
+              <FiCpu size={12} />
             </button>
             <button
               type="button"

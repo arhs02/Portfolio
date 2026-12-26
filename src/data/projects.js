@@ -706,8 +706,6 @@ const projects = [
     description:
       "Research and development of fundamental OS components including Process Schedulers, Memory Management (Paging/Segmentation), and File Systems with focus on resource efficiency.",
     tech: ["C", "C++", "Systems Programming", "Unix/Linux"],
-    image:
-      "https://images.unsplash.com/photo-1550439062-2cba8dba8a97?q=80&w=1200&auto=format&fit=crop",
     repoLink: "#",
     caseStudy: {
       problem:

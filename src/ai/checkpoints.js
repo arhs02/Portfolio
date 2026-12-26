@@ -10,28 +10,28 @@ export function projectCheckpointId(title) {
 
 const CUSTOM_PROJECT_NARRATIONS = {
   "proj-dualwield":
-    "DualWield is my multi-model review CLI. Claude and Gemini answer blind, then cross-check anonymized drafts so neither model can play favorites — and reviewed inputs are sandboxed as hostile.",
+    "DualWield makes Claude and Gemini review each other blind so neither favors its own answer. Open the case study for how it works.",
   "proj-l-grip":
-    "L-GRIP fuses three small LoRA models into a fast log filter that beat a fine-tuned 70B model on HDFS logs at roughly 4.5x the speed, fed by a synced dual-path Kafka pipeline into Neo4j.",
+    "L-GRIP uses three small LoRA models for log anomaly detection instead of one huge 70B model. Check the case study for the benchmarks.",
   "proj-immersestate":
-    "ImmersEstate combines a Three.js diorama studio and first-person walkthrough with a 4-wall Gemini doorway detector, backed by Express 5 and PostgreSQL live on Vercel.",
+    "ImmersEstate turns room photos into interactive 3D walkthroughs on the web. You can try the live demo right from the card.",
   "proj-pantry":
-    "Pantry is a clean Expo and TypeScript app backed by Supabase Row Level Security, an Edge Function for account deletion, and Sentry crash monitoring.",
+    "Pantry is an Expo mobile app backed by Supabase and Sentry. Open the case study to see how the auth and data layer work.",
   "proj-image-indexing-semantic-search":
-    "For this UB research archive, we kept everything CPU-only by pre-filtering InsightFace and object tags in SQLite before running CLIP and FAISS vector search.",
+    "A CPU-only photo search tool using face and object tags before vector search. The full pipeline is in the case study.",
   "proj-offline-trend-analyst":
-    "Offline Trend Analyst runs a full ArXiv and web research loop locally through LangGraph and Ollama so sensitive queries never leave the machine.",
+    "Offline Trend Analyst runs research locally with Ollama so nothing leaves the machine. Open the card for the setup.",
 };
 
 const EXPERIENCE_NARRATIONS = {
   "exp-blovo":
-    "At Blovo Animal Health, I own launch stability across React Native, FastAPI, and Supabase — running a pre-launch audit that caught 18 issues and aligning record counts across three screens.",
+    "I'm currently a full stack engineer at Blovo Animal Health. Open the card for the full breakdown.",
   "exp-suny":
-    "At SUNY Research Foundation, I built a two-tier log anomaly pipeline where small LoRA models triage 64% of a million-plus logs before anything escalates to a 70B judge.",
+    "At SUNY Research Foundation, I worked on ML log anomaly detection. Open the card for the setup.",
   "exp-youro":
-    "At Youro, I owned the patient-facing React and React Native apps from wireframes to beta in four months, and built a hybrid RAG diagnosis-assist service reaching 85% top-3 recall.",
+    "At Youro, I built the patient apps and a RAG assist tool. Click in to see what we shipped.",
   "exp-goodz":
-    "At Goodz, I owned the Node.js and PostgreSQL order and payments state machine for 340 vendors, led the PHP-to-Angular migration, and built a 10,000-row virtual-scroll catalog grid.",
+    "At Goodz, I worked on the marketplace backend, payments, and catalog. Open the card for the full breakdown.",
 };
 
 function buildCheckpointsMap() {
@@ -44,8 +44,8 @@ function buildCheckpointsMap() {
     view: "hero",
     entityId: null,
     narration:
-      "Welcome in. I'm Rahman — scroll or jump to any section, and I'll walk you through what I've built, or ask me anything out loud.",
-    summary: "Portfolio overview — Abdul Rahman Hussain Siddique, Full Stack & AI Engineer in San Francisco.",
+      "Hey, I'm Rahman. Click around the tabs or ask me anything in the chat.",
+    summary: "Abdul Rahman Hussain Siddique — Software & AI Engineer in San Francisco.",
   });
 
   map.set("section-experience", {
@@ -55,8 +55,8 @@ function buildCheckpointsMap() {
     view: "experience",
     entityId: null,
     narration:
-      "Here's my engineering timeline — from launch stability at Blovo Animal Health to ML telemetry at SUNY and telehealth at Youro.",
-    summary: "Four engineering roles across Blovo Animal Health, SUNY Research Foundation, Youro, and Goodz.",
+      "Here's where I've worked so far. Open any role if you want the full breakdown.",
+    summary: "Four roles across Blovo Animal Health, SUNY Research Foundation, Youro, and Goodz.",
   });
 
   map.set("section-projects", {
@@ -66,30 +66,30 @@ function buildCheckpointsMap() {
     view: "projects",
     entityId: null,
     narration:
-      "This archive holds 29 builds across AI agents, ML systems, 3D web experiences, and mobile apps. Pause on any card or open its case study.",
-    summary: "29 engineering projects including DualWield, L-GRIP, ImmersEstate, and Pantry.",
+      "Here's what I've built on my own and in school. Filter by stack or click into any case study.",
+    summary: "29 projects including DualWield, L-GRIP, ImmersEstate, and Pantry.",
   });
 
   map.set("section-resume", {
     id: "section-resume",
     kind: "section",
-    title: "December 2026 Resume",
+    title: "Resume",
     view: "resume",
     entityId: null,
     narration:
-      "Here's my latest December 2026 resume. You can inspect it right here, open it in a new tab, or download the PDF.",
-    summary: "One-page December 2026 resume PDF rendered in-browser.",
+      "Here's my resume if you want the one-page version. Grab the PDF or ask if anything stands out.",
+    summary: "One-page resume PDF rendered in-browser.",
   });
 
   map.set("section-skills", {
     id: "section-skills",
     kind: "section",
-    title: "Engineering Toolkit",
+    title: "Skills",
     view: "skills",
     entityId: null,
     narration:
-      "Click any technology in this matrix and I'll tell you exactly where I've shipped it in production.",
-    summary: "Skills across TypeScript, Python, Java, React, React Native, FastAPI, PyTorch, PostgreSQL, Kafka, and Docker.",
+      "This is the stack I use most. Tap any tool and I'll show you where I shipped it.",
+    summary: "TypeScript, Python, Java, React, React Native, FastAPI, PyTorch, PostgreSQL, Kafka, Docker.",
   });
 
   map.set("section-contact", {
@@ -99,8 +99,8 @@ function buildCheckpointsMap() {
     view: "contact",
     entityId: null,
     narration:
-      "If you're building in AI systems or full-stack infrastructure, feel free to copy my email or connect on LinkedIn.",
-    summary: "Contact details: arahmanhs02@gmail.com, LinkedIn, GitHub.",
+      "Best way to reach me is email or LinkedIn. Always happy to talk engineering.",
+    summary: "Email arahmanhs02@gmail.com, LinkedIn /in/rahman-hussain, GitHub /arhs02.",
   });
 
   for (const role of experience) {
@@ -111,8 +111,10 @@ function buildCheckpointsMap() {
       title: role.company,
       view: "experience",
       entityId: role.id,
-      narration: EXPERIENCE_NARRATIONS[id] || role.blurb,
-      summary: `${role.company} (${role.stints[0]?.period || ""}) — ${role.role}. ${role.blurb}`,
+      narration:
+        EXPERIENCE_NARRATIONS[id] ||
+        `Here's my time at ${role.company}. Open the card for the full breakdown.`,
+      summary: `${role.company} (${role.stints[0]?.period || ""}) — ${role.role}.`,
     });
   }
 
@@ -124,8 +126,10 @@ function buildCheckpointsMap() {
       title: proj.title,
       view: "projects",
       entityId: proj.title,
-      narration: CUSTOM_PROJECT_NARRATIONS[id] || proj.description,
-      summary: `${proj.title} (${proj.year}, ${proj.status}) — ${proj.description}`,
+      narration:
+        CUSTOM_PROJECT_NARRATIONS[id] ||
+        `${proj.title} (${proj.year}). Open the case study if you want the full story.`,
+      summary: `${proj.title} (${proj.year}) — ${proj.description}`,
     });
   }
 
@@ -144,11 +148,6 @@ export function getCheckpointForProject(project) {
 }
 
 export const GUIDED_TOUR_STOPS = [
-  {
-    checkpointId: "hero",
-    view: "hero",
-    spotlightCheckpointId: null,
-  },
   {
     checkpointId: "exp-blovo",
     view: "experience",

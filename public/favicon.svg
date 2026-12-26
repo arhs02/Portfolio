@@ -1,0 +1,52 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 64 64"
+  width="64"
+  height="64"
+  role="img"
+  aria-label="RH monogram"
+>
+  <defs>
+    <linearGradient id="obsidian" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#121c2b" />
+      <stop offset="100%" stop-color="#0a1018" />
+    </linearGradient>
+    <linearGradient
+      id="champagne"
+      gradientUnits="userSpaceOnUse"
+      x1="12"
+      y1="16"
+      x2="52"
+      y2="48"
+    >
+      <stop offset="0%" stop-color="#f2d39f" />
+      <stop offset="100%" stop-color="#e2b878" />
+    </linearGradient>
+  </defs>
+
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#obsidian)" />
+  <rect
+    x="2.75"
+    y="2.75"
+    width="58.5"
+    height="58.5"
+    rx="13.25"
+    fill="none"
+    stroke="#e2b878"
+    stroke-opacity="0.35"
+    stroke-width="1.5"
+  />
+
+  <!-- Geometric RH monogram aligned to capline y=16, waist y=31, baseline y=48 -->
+  <g fill="none" stroke="url(#champagne)" stroke-width="4" stroke-linecap="butt">
+    <path d="M 14 48 V 16" />
+    <path d="M 14 18 H 21 A 6.5 6.5 0 0 1 21 31 H 14" stroke-linejoin="miter" />
+    <path d="M 36.5 16 V 48" />
+    <path d="M 50 16 V 48" />
+    <path d="M 36.5 31 H 50" />
+  </g>
+  <polygon
+    points="19.2,31.5 23.5,31.5 30,48 25.6,48"
+    fill="url(#champagne)"
+  />
+</svg>

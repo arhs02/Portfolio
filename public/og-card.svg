@@ -1,0 +1,236 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 1200 630"
+  width="1200"
+  height="630"
+  role="img"
+  aria-label="Abdul Rahman Hussain Siddique — Software &amp; AI Systems Engineer"
+>
+  <defs>
+    <linearGradient id="bgObsidian" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0d1520" />
+      <stop offset="55%" stop-color="#0a1018" />
+      <stop offset="100%" stop-color="#070c12" />
+    </linearGradient>
+
+    <radialGradient id="uyuniZenith" cx="0.82" cy="0.28" r="0.62">
+      <stop offset="0%" stop-color="#5a739f" stop-opacity="0.34" />
+      <stop offset="48%" stop-color="#3d5278" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#0a1018" stop-opacity="0" />
+    </radialGradient>
+
+    <radialGradient id="uyuniHorizon" cx="0.78" cy="0.67" r="0.46">
+      <stop offset="0%" stop-color="#e2b878" stop-opacity="0.26" />
+      <stop offset="38%" stop-color="#c4744f" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#0a1018" stop-opacity="0" />
+    </radialGradient>
+
+    <linearGradient
+      id="horizonRule"
+      gradientUnits="userSpaceOnUse"
+      x1="650"
+      y1="408"
+      x2="1150"
+      y2="408"
+    >
+      <stop offset="0%" stop-color="#e2b878" stop-opacity="0" />
+      <stop offset="30%" stop-color="#e2b878" stop-opacity="0.42" />
+      <stop offset="72%" stop-color="#f2d39f" stop-opacity="0.75" />
+      <stop offset="100%" stop-color="#e2b878" stop-opacity="0" />
+    </linearGradient>
+
+    <linearGradient id="waterWash" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8fa8c4" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#0a1018" stop-opacity="0" />
+    </linearGradient>
+
+    <linearGradient
+      id="champagne"
+      gradientUnits="userSpaceOnUse"
+      x1="12"
+      y1="16"
+      x2="52"
+      y2="48"
+    >
+      <stop offset="0%" stop-color="#f2d39f" />
+      <stop offset="100%" stop-color="#e2b878" />
+    </linearGradient>
+  </defs>
+
+  <!-- Smoked Obsidian base + subtle Salar de Uyuni atmospheric glow -->
+  <rect width="1200" height="630" fill="url(#bgObsidian)" />
+  <rect width="1200" height="630" fill="url(#uyuniZenith)" />
+  <rect width="1200" height="630" fill="url(#uyuniHorizon)" />
+
+  <!-- Subtle Uyuni mirror-lake horizon & ASCII-inspired ripple strata on right -->
+  <g aria-hidden="true">
+    <rect x="640" y="408" width="520" height="170" fill="url(#waterWash)" opacity="0.55" />
+    <line x1="650" y1="408" x2="1150" y2="408" stroke="url(#horizonRule)" stroke-width="1.5" />
+
+    <!-- Distant minimalist ridge & reflection silhouettes -->
+    <path
+      d="M 740 408 L 818 370 L 874 388 L 948 348 L 1018 380 L 1072 365 L 1136 408 Z"
+      fill="#3d5278"
+      fill-opacity="0.24"
+    />
+    <path
+      d="M 740 408 L 818 446 L 874 428 L 948 468 L 1018 436 L 1072 451 L 1136 408 Z"
+      fill="#3d5278"
+      fill-opacity="0.14"
+    />
+
+    <!-- Fine atmospheric + lakeside ripple lines -->
+    <line x1="760" y1="422" x2="1110" y2="422" stroke="#8fa8c4" stroke-opacity="0.22" stroke-width="1" />
+    <line x1="805" y1="436" x2="1085" y2="436" stroke="#e2b878" stroke-opacity="0.18" stroke-width="1" />
+    <line x1="835" y1="452" x2="1055" y2="452" stroke="#8fa8c4" stroke-opacity="0.15" stroke-width="1" />
+    <line x1="865" y1="470" x2="1025" y2="470" stroke="#8fa8c4" stroke-opacity="0.11" stroke-width="1" />
+    <line x1="895" y1="490" x2="995" y2="490" stroke="#e2b878" stroke-opacity="0.10" stroke-width="1" />
+
+    <!-- Subtle editorial grid cross-ticks -->
+    <circle cx="948" cy="240" r="96" fill="none" stroke="#e2b878" stroke-opacity="0.12" stroke-width="1" stroke-dasharray="3 7" />
+    <circle cx="948" cy="240" r="144" fill="none" stroke="#8fa8c4" stroke-opacity="0.10" stroke-width="1" />
+  </g>
+
+  <!-- Subtle inner architectural frame -->
+  <rect
+    x="36"
+    y="36"
+    width="1128"
+    height="558"
+    fill="none"
+    stroke="#f3efe6"
+    stroke-opacity="0.08"
+    stroke-width="1"
+  />
+
+  <!-- Corner registration hairline marks -->
+  <g stroke="#e2b878" stroke-opacity="0.65" stroke-width="1.5" fill="none">
+    <!-- Top-left -->
+    <path d="M 36 62 V 36 H 62" />
+    <!-- Top-right -->
+    <path d="M 1138 36 H 1164 V 62" />
+    <!-- Bottom-left -->
+    <path d="M 36 568 V 594 H 62" />
+    <!-- Bottom-right -->
+    <path d="M 1138 594 H 1164 V 568" />
+  </g>
+
+  <!-- Top header row: live status kicker + RH emblem -->
+  <circle cx="88" cy="91" r="4.5" fill="#52c48a" />
+  <text
+    x="105"
+    y="96"
+    fill="#e2b878"
+    font-family="'SF Mono', ui-monospace, Menlo, Monaco, Consolas, monospace"
+    font-size="14"
+    font-weight="500"
+    letter-spacing="3"
+  >
+    SAN FRANCISCO · PORTFOLIO &amp; INTERACTIVE ALTER EGO
+  </text>
+
+  <!-- RH monogram badge (top-right) -->
+  <g transform="translate(1068, 66)">
+    <rect
+      x="0"
+      y="0"
+      width="56"
+      height="56"
+      rx="12"
+      fill="#0d1520"
+      fill-opacity="0.92"
+      stroke="#e2b878"
+      stroke-opacity="0.38"
+      stroke-width="1.25"
+    />
+    <g transform="scale(0.875)">
+      <g fill="none" stroke="url(#champagne)" stroke-width="4" stroke-linecap="butt">
+        <path d="M 14 48 V 16" />
+        <path d="M 14 18 H 21 A 6.5 6.5 0 0 1 21 31 H 14" stroke-linejoin="miter" />
+        <path d="M 36.5 16 V 48" />
+        <path d="M 50 16 V 48" />
+        <path d="M 36.5 31 H 50" />
+      </g>
+      <polygon
+        points="19.2,31.5 23.5,31.5 30,48 25.6,48"
+        fill="url(#champagne)"
+      />
+    </g>
+  </g>
+
+  <!-- Main editorial title lockup -->
+  <text
+    x="84"
+    y="246"
+    fill="#f3efe6"
+    font-family="'Cormorant Garamond', Georgia, 'Times New Roman', serif"
+    font-size="82"
+    font-weight="400"
+    letter-spacing="-0.5"
+  >
+    Abdul Rahman
+  </text>
+  <text
+    x="84"
+    y="328"
+    fill="#e2b878"
+    font-family="'Cormorant Garamond', Georgia, 'Times New Roman', serif"
+    font-size="82"
+    font-style="italic"
+    font-weight="400"
+    letter-spacing="-0.5"
+  >
+    Hussain Siddique
+  </text>
+
+  <!-- Champagne gold hairline divider -->
+  <line x1="86" y1="364" x2="216" y2="364" stroke="#e2b878" stroke-opacity="0.65" stroke-width="1.5" />
+
+  <!-- Subtitle -->
+  <text
+    x="84"
+    y="412"
+    fill="#f3efe6"
+    font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
+    font-size="28"
+    font-weight="500"
+    letter-spacing="0.2"
+  >
+    Software &amp; AI Systems Engineer
+  </text>
+  <text
+    x="84"
+    y="452"
+    fill="#b7c0cc"
+    font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
+    font-size="18"
+    font-weight="400"
+  >
+    Production AI · Python &amp; PyTorch · Node.js &amp; React · Voice &amp; WebGL
+  </text>
+
+  <!-- Bottom hairline tags & architectural coordinates -->
+  <g font-family="'SF Mono', ui-monospace, Menlo, Monaco, Consolas, monospace" font-size="13" fill="#dcd8cf">
+    <rect x="84" y="508" width="128" height="32" rx="16" fill="#ffffff" fill-opacity="0.04" stroke="#f4f1ea" stroke-opacity="0.16" />
+    <text x="148" y="529" text-anchor="middle">APPLIED AI</text>
+
+    <rect x="224" y="508" width="154" height="32" rx="16" fill="#ffffff" fill-opacity="0.04" stroke="#f4f1ea" stroke-opacity="0.16" />
+    <text x="301" y="529" text-anchor="middle">FULL-STACK</text>
+
+    <rect x="390" y="508" width="164" height="32" rx="16" fill="#ffffff" fill-opacity="0.04" stroke="#f4f1ea" stroke-opacity="0.16" />
+    <text x="472" y="529" text-anchor="middle">CASE STUDIES</text>
+  </g>
+
+  <text
+    x="1116"
+    y="530"
+    text-anchor="end"
+    fill="#8fa8c4"
+    fill-opacity="0.72"
+    font-family="'SF Mono', ui-monospace, Menlo, Monaco, Consolas, monospace"
+    font-size="13"
+    letter-spacing="2.4"
+  >
+    37.7749° N · 122.4194° W
+  </text>
+</svg>

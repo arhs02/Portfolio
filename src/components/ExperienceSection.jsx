@@ -36,7 +36,9 @@ function Card({ role, onOpen, index }) {
 
       <p className="mt-2 text-sm text-[var(--ink-dim)]">
         {role.role}
-        <span className="exp-tenure">{tenure(role)}</span>
+        {role.stints.length > 1 && (
+          <span className="exp-tenure">{tenure(role)}</span>
+        )}
       </p>
 
       {/* One employer, two non-contiguous periods: both are listed here so the
