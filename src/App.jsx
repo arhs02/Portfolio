@@ -7,8 +7,7 @@ import {
   Suspense,
 } from "react";
 import { FaGithub, FaLinkedin, FaEnvelope } from "react-icons/fa";
-import { FiSun } from "react-icons/fi";
-import AsciiLakesideScene from "./components/AsciiLakesideScene.jsx";
+import ModeGate, { resolveInitialMode } from "./components/ModeGate.jsx";
 const ProjectCardLazy = lazy(() => import("./components/ProjectCard.jsx"));
 const CaseStudyLazy = lazy(() => import("./components/CaseStudy.jsx"));
 const ResumeSectionLazy = lazy(() => import("./components/ResumeSection.jsx"));
@@ -28,37 +27,67 @@ const SECTIONS = [
   { id: "contact", label: "Contact", num: "06" },
 ];
 
-const CLASSIC_SEASON_CYCLE = ["auto", "dawn", "day", "dusk"];
-const CLASSIC_SEASON_LABELS = {
-  auto: "Light · Auto",
-  dawn: "Dawn",
-  day: "Day",
-  dusk: "Dusk",
-};
+const MODE_STORAGE_KEY = "portfolio_mode_v1";
 
-function App() {
-  const [classicMode, setClassicMode] = useState(false);
-
-  if (!classicMode) {
-    return <AlterEgoApp onSwitchToClassic={() => setClassicMode(true)} />;
+function readStoredMode() {
+  try {
+    return sessionStorage.getItem(MODE_STORAGE_KEY);
+  } catch {
+    return null;
   }
-
-  return <ClassicApp onSwitchToAlterEgo={() => setClassicMode(false)} />;
 }
 
-function ClassicApp({ onSwitchToAlterEgo }) {
+function writeStoredMode(nextMode) {
+  try {
+    if (nextMode === "ai" || nextMode === "plain") {
+      sessionStorage.setItem(MODE_STORAGE_KEY, nextMode);
+    } else {
+      sessionStorage.removeItem(MODE_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+function App() {
+  const [mode, setMode] = useState(() =>
+    resolveInitialMode(
+      typeof window !== "undefined" ? window.location.search : "",
+      readStoredMode(),
+    ),
+  );
+
+  const selectMode = (nextMode) => {
+    writeStoredMode(nextMode);
+    setMode(nextMode);
+  };
+
+  if (mode === "gate") {
+    return (
+      <ModeGate
+        onChooseAi={() => selectMode("ai")}
+        onChoosePlain={() => selectMode("plain")}
+      />
+    );
+  }
+
+  if (mode === "ai") {
+    return <AlterEgoApp onSwitchToClassic={() => selectMode("plain")} />;
+  }
+
+  return (
+    <ClassicApp
+      onSwitchToAlterEgo={() => selectMode("ai")}
+      onOpenGate={() => selectMode("gate")}
+    />
+  );
+}
+
+function ClassicApp({ onSwitchToAlterEgo, onOpenGate }) {
   const sections = useMemo(() => SECTIONS, []);
 
   const [activeSection, setActiveSection] = useState("home");
   const [openCaseStudy, setOpenCaseStudy] = useState(null);
-  const [lightMode, setLightMode] = useState("auto");
-
-  const cycleLight = () => {
-    setLightMode((prev) => {
-      const idx = CLASSIC_SEASON_CYCLE.indexOf(prev);
-      return CLASSIC_SEASON_CYCLE[(idx + 1) % CLASSIC_SEASON_CYCLE.length];
-    });
-  };
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [prefersReduced, setPrefersReduced] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
@@ -243,7 +272,8 @@ function ClassicApp({ onSwitchToAlterEgo }) {
 
   return (
     <div className="relative min-h-screen">
-      <AsciiLakesideScene reduced={prefersReduced} season={lightMode} />
+      {/* True zero-WebGL architectural backdrop */}
+      <div className="plain-backdrop" aria-hidden="true" />
 
       <div className="relative z-20">
         {sections.map((section) => (
@@ -382,18 +412,16 @@ function ClassicApp({ onSwitchToAlterEgo }) {
         <button
           type="button"
           onClick={onSwitchToAlterEgo}
-          className="rounded-full border border-white/15 bg-[#0a1018]/80 px-4 py-2 font-mono text-[11px] uppercase tracking-[0.16em] text-stone-100 backdrop-blur-xl transition-colors hover:border-[#e2b878]/50 hover:text-[#e2b878]"
+          className="rounded-full border border-white/15 bg-[#0a1018]/90 px-4 py-2 font-mono text-[11px] uppercase tracking-[0.16em] text-stone-100 transition-colors hover:border-[#e2b878]/50 hover:text-[#e2b878]"
         >
-          Studio View
+          AI Experience
         </button>
         <button
           type="button"
-          onClick={cycleLight}
-          title="Cycle Uyuni ASCII sky lighting (Auto, Dawn, Day, Dusk)"
-          className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#0a1018]/80 px-3.5 py-2 font-mono text-[11px] uppercase tracking-[0.14em] text-stone-300 backdrop-blur-xl transition-colors hover:border-[#e2b878]/50 hover:text-[#e2b878]"
+          onClick={onOpenGate}
+          className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#0a1018]/90 px-3.5 py-2 font-mono text-[11px] uppercase tracking-[0.14em] text-stone-300 transition-colors hover:border-[#e2b878]/50 hover:text-[#e2b878]"
         >
-          <FiSun size={12} />
-          <span>{CLASSIC_SEASON_LABELS[lightMode]}</span>
+          Split View
         </button>
       </div>
 
