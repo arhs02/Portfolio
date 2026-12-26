@@ -35,8 +35,8 @@ const experience = [
     stints: [
       {
         role: "Full Stack Engineer",
-        period: "Nov 2026 – Present",
-        start: "2026-11",
+        period: "Sep 2026 – Present",
+        start: "2026-09",
         end: null,
         current: true,
         sections: [
